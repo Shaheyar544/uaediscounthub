@@ -49,6 +49,7 @@ jobs:
             echo "📁 Syncing to active server..."
             ACTIVE_NODEJS=$(readlink -f $DOMAIN_DIR/hbuilds/current)/nodejs
             cp -r .next/standalone/* "$ACTIVE_NODEJS/" 2>/dev/null || true
+            cp -r .next/standalone/.next/* "$ACTIVE_NODEJS/.next/" 2>/dev/null || true
             cp -r public "$ACTIVE_NODEJS/" 2>/dev/null || true
             mkdir -p "$ACTIVE_NODEJS/.next"
             cp -r .next/static "$ACTIVE_NODEJS/.next/" 2>/dev/null || true
