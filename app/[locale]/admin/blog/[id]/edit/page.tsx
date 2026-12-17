@@ -1,5 +1,6 @@
 import React from 'react'
-import { createClient } from '@/utils/supabase/server'
+import { requireAdmin } from '@/utils/auth/require-admin'
+import { createAdminClient } from '@/utils/supabase/admin'
 import { PostEditor } from '@/components/admin/blog/PostEditor'
 import { notFound } from 'next/navigation'
 
@@ -8,12 +9,13 @@ import { notFound } from 'next/navigation'
  */
 export default async function AdminEditPostPage(props: { params: Promise<{ id: string, locale: string }> }) {
   const { id } = await props.params
-  const supabase = await createClient()
+  await requireAdmin()
+  const supabase = createAdminClient()
 
   // Fetch the post
   const { data: post, error } = await supabase
     .from('blog_posts')
-    .select('*, author:author_id(display_name,bio,avatar_url,social_links,role), category:category_id(*), tags:blog_post_tags(tag:blog_tags(*))')
+    .select('*')
     .eq('id', id)
     .single()
 

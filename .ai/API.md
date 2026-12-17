@@ -90,6 +90,8 @@ source-of-truth:
 
 ### `GET / POST /api/blog/posts`
 * **Purpose**: Public/Admin article listing and post creation.
+* **Editor layout**: On create or update, the admin editor can submit a `presentation` object for an editorial guide, a two-product comparison, or a Ramadan guide. The server validates it and stores it separately from renderable HTML in the existing content field. Readers ignore the settings when rendering the article body.
+* **Update**: `PUT /api/blog/posts/[id]` preserves the existing publication date and uses `updated_at` to reject edits based on an older version. Cover and social images are controlled by the normal featured-image fields.
 * **Implementation**: `app/api/blog/posts/route.ts`.
 
 ### `POST /api/blog/posts/[id]/view`

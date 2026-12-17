@@ -1,202 +1,84 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { 
-  Plus, Search, TrendingUp, FileText, CheckCircle, Clock,
-  Eye, Edit3, Trash2
-} from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUpRight, Edit3, Plus, Search } from 'lucide-react'
 
 interface Post {
   id: string
+  slug: string
+  locale: string
   title: string
   excerpt: string | null
   status: string
   featured_image: string | null
-  view_count: number
-  created_at: string
+  updated_at: string
   author?: { display_name: string | null }
-  category?: { name: string, color: string }
+  category?: { name: string; color: string } | null
 }
 
-interface BlogClientProps {
+const field = 'min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground'
+
+export default function BlogClient({ locale, initialPosts, initialStats }: {
   locale: string
   initialPosts: Post[]
-  initialStats: {
-    totalPosts: number
-    publishedPosts: number
-    drafts: number
-  }
-}
+  initialStats: { totalPosts: number; publishedPosts: number; drafts: number }
+}) {
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [category, setCategory] = useState('')
+  const categories = [...new Set(initialPosts.map(post => post.category?.name).filter(Boolean))].sort()
+  const term = search.trim().toLowerCase()
+  const posts = initialPosts.filter(post =>
+    (!status || post.status === status) && (!category || post.category?.name === category)
+    && (!term || `${post.title} ${post.slug}`.toLowerCase().includes(term)))
 
-export default function BlogClient({ locale, initialPosts, initialStats }: BlogClientProps) {
-  const [posts] = useState<Post[]>(initialPosts)
-
-  const stats = useMemo(() => ([
-    { label: 'Total Posts', value: initialStats.totalPosts, delta: '+3 this week', color: 'text-[#0D1117]', icon: <FileText size={20} /> },
-    { label: 'Published', value: initialStats.publishedPosts, delta: 'Live & Indexed', color: 'text-[#00C48C]', icon: <CheckCircle size={20} /> },
-    { label: 'Drafts', value: initialStats.drafts, delta: 'Pending', color: 'text-[#FFC107]', icon: <Clock size={20} /> },
-    { label: 'Monthly Views', value: '84K', delta: '+22% MoM', color: 'text-[#0057FF]', icon: <TrendingUp size={20} /> },
-  ]), [initialStats])
-
-  return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-[22px] font-extrabold text-[#0D1117]">Blog Posts</h1>
-            <p className="text-[13px] text-[#8A94A6] mt-1">Manage all blog content, SEO, and publishing</p>
-          </div>
-          <div className="flex gap-3">
-            <button className="px-4 py-2 rounded-[8px] border-[1.5px] border-[#DDE3EF] bg-white text-[#0D1117] font-semibold text-[13px] hover:border-[#0057FF] transition-all">
-              📥 Import CSV
-            </button>
-            <Link 
-              href={`/${locale}/admin/blog/new`}
-              className="flex items-center gap-2 bg-[#0057FF] text-white px-5 py-2 rounded-[8px] font-bold text-[13px] hover:bg-[#0047dd] transition-all shadow-[0_4px_12px_rgba(0,87,255,0.2)]"
-            >
-              <Plus size={16} /> New Post
-            </Link>
-          </div>
+  return <div className="space-y-5">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="font-display text-3xl font-semibold tracking-tight">Blog posts</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Manage your articles, covers, and shopping guides.</p></div>
+      <Link href={`/${locale}/admin/blog/new`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+        <Plus className="size-4" aria-hidden="true" /> New post
+      </Link>
+    </header>
+    <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+      {[['Total', initialStats.totalPosts], ['Published', initialStats.publishedPosts], ['Drafts', initialStats.drafts]].map(([label, count]) => (
+        <div key={label} className="rounded-xl border border-border bg-card p-3 sm:p-4">
+          <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+          <dd className="mt-1 font-display text-2xl font-semibold tabular-nums">{count}</dd>
         </div>
-
-        {/* Stats Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {stats.map((stat, i) => (
-            <div key={i} className="bg-white rounded-[14px] border-[1.5px] border-[#DDE3EF] p-5 shadow-sm">
-              <div className="text-[11px] font-bold text-[#8A94A6] uppercase tracking-[0.5px] mb-2">{stat.label}</div>
-              <div className={`text-[28px] font-extrabold ${stat.color}`}>{stat.value}</div>
-              <div className={`text-[11px] mt-1 font-medium ${stat.delta.includes('↑') || stat.delta.includes('+') ? 'text-[#00C48C]' : 'text-[#8A94A6]'}`}>
-                {stat.delta}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Table Toolbar */}
-        <div className="bg-white rounded-[14px] border-[1.5px] border-[#DDE3EF] overflow-hidden shadow-sm">
-          <div className="p-5 border-b border-[#DDE3EF] flex items-center gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8A94A6]" size={16} />
-              <input 
-                type="text" 
-                placeholder="Search posts..." 
-                className="w-full pl-10 pr-4 py-2 bg-white border-[1.5px] border-[#DDE3EF] rounded-[8px] text-[13px] outline-none focus:border-[#0057FF] transition-colors"
-              />
-            </div>
-            
-            <select className="bg-white border-[1.5px] border-[#DDE3EF] rounded-[8px] px-3 py-2 text-[12px] font-semibold text-[#4B5675] outline-none">
-              <option>All Status</option>
-              <option>Published</option>
-              <option>Draft</option>
-              <option>Scheduled</option>
-            </select>
-
-            <select className="bg-white border-[1.5px] border-[#DDE3EF] rounded-[8px] px-3 py-2 text-[12px] font-semibold text-[#4B5675] outline-none">
-              <option>All Categories</option>
-            </select>
-
-            <div className="ml-auto text-[12px] text-[#8A94A6] font-medium">
-              Showing {posts.length} posts
-            </div>
+      ))}
+    </dl>
+    <section className="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Article inventory">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+        <label className="relative min-w-[190px] flex-1">
+          <span className="sr-only">Search posts</span><Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
+          <input className={`${field} w-full pl-9`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search title or slug" />
+        </label>
+        <select aria-label="Filter by publication status" className={field} value={status} onChange={event => setStatus(event.target.value)}>
+          <option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="archived">Archived</option>
+        </select>
+        <select aria-label="Filter by article category" className={field} value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">All categories</option>{categories.map(name => name && <option key={name}>{name}</option>)}
+        </select>
+        <p aria-live="polite" className="ml-auto text-xs text-muted-foreground">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</p>
+      </div>
+      {posts.length ? <ul className="divide-y divide-border">{posts.map(post => (
+        <li key={post.id} className="flex flex-wrap items-center gap-3 px-4 py-4">
+          <Link href={`/${locale}/admin/blog/${post.id}/edit`} className="group flex min-w-[220px] flex-1 items-center gap-3">
+            <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-secondary">{post.featured_image && <img alt="" src={post.featured_image} className="size-full object-cover" loading="lazy" />}</span>
+            <span className="min-w-0">
+              <span className="line-clamp-2 text-sm font-bold text-foreground group-hover:text-primary">{post.title}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{post.category?.name || 'Uncategorized'} · {post.author?.display_name || 'Editorial'} · {post.locale.toUpperCase()}</span>
+            </span>
+          </Link>
+          <span className={`rounded-full px-2 py-1 text-xs font-semibold capitalize ${post.status === 'published' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-secondary text-muted-foreground'}`}>{post.status}</span>
+          <div className="ml-auto flex items-center gap-1">
+            {post.status === 'published' && <a href={`/${post.locale}/blog/${post.slug}`} target="_blank" rel="noreferrer" aria-label={`View ${post.title}`} className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"><ArrowUpRight className="size-4" aria-hidden="true" /></a>}
+            <Link href={`/${locale}/admin/blog/${post.id}/edit`} aria-label={`Edit ${post.title}`} className="grid size-10 place-items-center rounded-lg text-primary hover:bg-primary/10"><Edit3 className="size-4" aria-hidden="true" /></Link>
           </div>
-
-          {/* Posts Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead className="bg-[#F6F8FC] border-b border-[#DDE3EF]">
-                <tr>
-                  <th className="p-4 text-left w-10"><input type="checkbox" className="rounded text-[#0057FF]" /></th>
-                  <th className="p-4 text-left text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Post</th>
-                  <th className="p-4 text-left text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Category</th>
-                  <th className="p-4 text-left text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Author</th>
-                  <th className="p-4 text-left text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Status</th>
-                  <th className="p-4 text-left text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Views</th>
-                  <th className="p-4 text-left text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Date</th>
-                  <th className="p-4 text-right text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {posts.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-10 text-center text-[13px] text-[#8A94A6]">No posts found.</td>
-                  </tr>
-                ) : (
-                  posts.map((post) => (
-                    <tr key={post.id} className="border-b border-[#DDE3EF] last:border-none hover:bg-[#F6F8FC] transition-colors">
-                      <td className="p-4"><input type="checkbox" className="rounded text-[#0057FF]" /></td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-11 h-11 rounded-lg bg-[#e8f0ff] flex items-center justify-center text-xl flex-shrink-0 overflow-hidden relative">
-                            {post.featured_image ? (
-                              <img src={post.featured_image} className="w-full h-full object-cover" alt="" />
-                            ) : (
-                              '📝'
-                            )}
-                          </div>
-                          <div className="max-w-[280px]">
-                            <div className="text-[13px] font-bold text-[#0D1117] line-clamp-1">{post.title}</div>
-                            <div className="text-[11px] text-[#8A94A6] line-clamp-1 mt-0.5">{post.excerpt || 'No excerpt provided'}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <span 
-                          className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
-                          style={{ backgroundColor: `${post.category?.color}20` || '#F0F3FA', color: post.category?.color || '#8A94A6' }}
-                        >
-                          {post.category?.name || 'Uncategorized'}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-[#0057FF] text-white text-[9px] font-bold flex items-center justify-center">
-                            {post.author?.display_name?.[0] || 'A'}
-                          </div>
-                          <span className="text-[12px] font-semibold text-[#4B5675]">{post.author?.display_name || 'Admin'}</span>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase flex items-center gap-1.5 w-fit ${
-                          post.status === 'published' ? 'bg-[#e6faf5] text-[#00C48C]' : 
-                          post.status === 'draft' ? 'bg-[#F0F3FA] text-[#8A94A6]' : 
-                          'bg-[#fff8e0] text-[#FFC107]'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${
-                            post.status === 'published' ? 'bg-[#00C48C]' : 
-                            post.status === 'draft' ? 'bg-[#8A94A6]' : 
-                            'bg-[#FFC107]'
-                          }`}></span>
-                          {post.status}
-                        </span>
-                      </td>
-                      <td className="p-4 text-[13px] font-bold text-[#0D1117]">{post.view_count.toLocaleString()}</td>
-                      <td className="p-4 text-[12px] text-[#8A94A6] font-medium">
-                        {new Date(post.created_at).toLocaleDateString('en-AE', { month: 'short', day: 'numeric' })}
-                      </td>
-                      <td className="p-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Link 
-                            href={`/${locale}/admin/blog/${post.id}/edit`}
-                            className="p-2 text-[#4B5675] hover:text-[#0057FF] hover:bg-[#e8f0ff] rounded-lg transition-all"
-                          >
-                            <Edit3 size={16} />
-                          </Link>
-                          <button className="p-2 text-[#4B5675] hover:text-[#0D1117] hover:bg-[#F0F3FA] rounded-lg transition-all">
-                            <Eye size={16} />
-                          </button>
-                          <button className="p-2 text-[#4B5675] hover:text-[#FF3B30] hover:bg-[#FFF0EF] rounded-lg transition-all">
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-    </div>
-  )
+        </li>
+      ))}</ul> : <p className="p-8 text-center text-sm text-muted-foreground">No articles match those filters.</p>}
+    </section>
+  </div>
 }

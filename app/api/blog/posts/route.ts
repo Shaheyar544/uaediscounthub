@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeRichHtml } from '@/lib/sanitize-html'
+import { joinBlogContent, parseBlogPresentation, splitBlogContent } from '@/lib/blog-presentation'
 import { createClient } from '@/utils/supabase/server'
+import { createAdminClient } from '@/utils/supabase/admin'
 import { BlogPost } from '@/types/blog'
 
 /**
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
 
     let query = supabase
       .from('blog_posts')
-      .select('*, author:author_id(display_name,bio,avatar_url,social_links,role), category:category_id(*)', { count: 'exact' })
+      .select('*, category:category_id(*)', { count: 'exact' })
       .eq('locale', locale)
 
     if (status) query = query.eq('status', status)
@@ -98,22 +100,27 @@ export async function POST(req: NextRequest) {
       schema_type, 
       is_featured, 
       allow_comments, 
-      locale 
+      locale,
+      presentation,
     } = body
-    const sanitizedContent = sanitizeRichHtml(content)
+    const sanitizedContent = sanitizeRichHtml(splitBlogContent(typeof content === 'string' ? content : '').html)
+    const layout = presentation === undefined ? null : parseBlogPresentation(presentation)
+    if (presentation !== undefined && !layout) {
+      return NextResponse.json({ error: 'Check the article layout fields. Comparison articles need two valid product slugs and Amazon ASINs.' }, { status: 400 })
+    }
 
     // Validate required fields
     if (!title || !slug || !sanitizedContent) {
       return NextResponse.json({ error: 'Title, Slug, and Content are required' }, { status: 400 })
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await createAdminClient()
       .from('blog_posts')
       .insert([{
         title,
         subtitle,
         slug,
-        content: sanitizedContent,
+        content: layout ? joinBlogContent(sanitizedContent, layout) : sanitizedContent,
         excerpt: excerpt || sanitizedContent.substring(0, 160).replace(/<[^>]+>/g, ''),
         featured_image,
         og_image,

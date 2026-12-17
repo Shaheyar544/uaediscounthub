@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeRichHtml } from '@/lib/sanitize-html'
+import { joinBlogContent, parseBlogPresentation, splitBlogContent } from '@/lib/blog-presentation'
 import { createClient } from '@/utils/supabase/server'
+import { createAdminClient } from '@/utils/supabase/admin'
 
 /**
  * GET /api/blog/posts/[id]
@@ -16,7 +18,7 @@ export async function GET(
 
     const { data, error } = await supabase
       .from('blog_posts')
-      .select('*, author:author_id(display_name,bio,avatar_url,social_links,role), category:category_id(*), tags:blog_post_tags(tag:blog_tags(*))')
+      .select('*, category:category_id(*), tags:blog_post_tags(tag:blog_tags(*))')
       .or(`id.eq.${id},slug.eq.${id}`)
       .single()
 
@@ -54,27 +56,43 @@ export async function PUT(
     }
 
     const body = await req.json()
-    const { status, content } = body
-    const sanitizedContent = content ? sanitizeRichHtml(content) : undefined
-
-    // Auto-calculate reading time if content changed
-    if (sanitizedContent) {
-      body.content = sanitizedContent
+    const admin = createAdminClient()
+    const { status, content, presentation } = body
+    const editable = [
+      'title', 'subtitle', 'slug', 'excerpt', 'featured_image', 'og_image', 'status',
+      'scheduled_at', 'category_id', 'reading_time_min', 'seo_title', 'seo_description',
+      'seo_keywords', 'canonical_url', 'schema_type', 'is_featured', 'allow_comments', 'locale',
+    ]
+    const changes = Object.fromEntries(editable.filter(key => Object.hasOwn(body, key)).map(key => [key, body[key]]))
+    const { data: current, error: readError } = await admin.from('blog_posts')
+      .select('content, published_at, updated_at').eq('id', id).single()
+    if (readError) throw readError
+    if (body.updated_at && body.updated_at !== current.updated_at) {
+      return NextResponse.json({ error: 'This article changed after you opened it. Reload the editor before saving.' }, { status: 409 })
     }
 
-    if (sanitizedContent && !body.reading_time_min) {
-      body.reading_time_min = Math.ceil(sanitizedContent.split(/\s+/).length / 200)
+    const stored = splitBlogContent(current.content)
+    const layout = presentation === undefined ? stored.presentation : parseBlogPresentation(presentation)
+    if (presentation !== undefined && !layout) {
+      return NextResponse.json({ error: 'Check the article layout fields. Comparison articles need two valid product slugs and Amazon ASINs.' }, { status: 400 })
     }
-
-    // Set published_at if status changed to published
-    if (status === 'published' && !body.published_at) {
-      body.published_at = new Date().toISOString()
+    if (typeof content === 'string' || presentation !== undefined) {
+      const sanitized = sanitizeRichHtml(typeof content === 'string' ? splitBlogContent(content).html : stored.html)
+      if (!sanitized) return NextResponse.json({ error: 'Add article content before saving.' }, { status: 400 })
+      changes.content = layout ? joinBlogContent(sanitized, layout) : sanitized
+      if (!changes.reading_time_min) {
+        changes.reading_time_min = Math.max(1, Math.ceil(sanitized.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length / 200))
+      }
     }
+    const now = new Date().toISOString()
+    changes.updated_at = now
+    if (status === 'published' && !current.published_at) changes.published_at = now
 
-    const { data, error } = await supabase
+    const { data, error } = await admin
       .from('blog_posts')
-      .update(body)
+      .update(changes)
       .eq('id', id)
+      .eq('updated_at', current.updated_at)
       .select()
       .single()
 

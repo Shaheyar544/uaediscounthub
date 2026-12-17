@@ -7,7 +7,7 @@ export type GuideOffer = {
   capacity: string
   pick: string
   summary: string
-  reference?: { price: number; retailer: string; url: string; note?: string }
+  reference?: { price: number; retailer: string; url: string; checkedOn?: string; note?: string }
 }
 
 export type ComparisonGuide = {
@@ -17,6 +17,7 @@ export type ComparisonGuide = {
   verdict: string
   cover?: string
   coverAlt?: string
+  useCover?: boolean
   offers: [GuideOffer, GuideOffer]
   specs: { title: string; values: [string, string] }[]
 }

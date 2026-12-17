@@ -24,6 +24,8 @@ import { sanitizeRichHtml } from '@/lib/sanitize-html'
 import { GoogleSearchPreview } from '@/components/blog/GoogleSearchPreview'
 import { SEOChecklist } from '@/components/blog/SEOChecklist'
 import { useRouter } from 'next/navigation'
+import { ArticleLayoutFields } from '@/components/admin/blog/ArticleLayoutFields'
+import { defaultBlogPresentation, splitBlogContent, type BlogPresentation } from '@/lib/blog-presentation'
 
 interface PostEditorProps {
   initialPost?: Partial<BlogPost>
@@ -37,13 +39,19 @@ interface PostEditorProps {
  */
 export function PostEditor({ initialPost, categories }: PostEditorProps) {
   const router = useRouter()
-  const [post, setPost] = useState<Partial<BlogPost>>(initialPost || {
+  const [post, setPost] = useState<Partial<BlogPost>>(() => initialPost ? {
+    ...initialPost,
+    content: splitBlogContent(initialPost.content).html,
+  } : {
     status: 'draft',
     locale: 'en',
     allow_comments: true,
     is_featured: false,
     schema_type: 'Article'
   })
+  const [presentation, setPresentation] = useState<BlogPresentation>(() =>
+    splitBlogContent(initialPost?.content).presentation ?? defaultBlogPresentation(initialPost?.slug))
+  const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -149,14 +157,23 @@ export function PostEditor({ initialPost, categories }: PostEditorProps) {
   }, [runSEOChecks])
 
   // Handle Save
-  const handleSave = async (isManual = true) => {
-    if (!post.title || !post.slug) return
+  const handleSave = async (status: BlogPost['status'] = post.status ?? 'draft') => {
+    if (!post.title || !post.slug) {
+      setSaveError('Enter a title and a URL slug before saving.')
+      return
+    }
     
     setSaving(true)
+    setSaveError('')
     try {
       const sanitizedPost = {
         ...post,
         content: sanitizeRichHtml(post.content),
+        status,
+        featured_image: post.featured_image ?? null,
+        og_image: post.og_image ?? null,
+        category_id: post.category_id || null,
+        presentation,
       }
 
       const url = post.id ? `/api/blog/posts/${post.id}` : '/api/blog/posts'
@@ -168,19 +185,12 @@ export function PostEditor({ initialPost, categories }: PostEditorProps) {
         body: JSON.stringify(sanitizedPost),
       })
       
-      if (!response.ok) throw new Error('Failed to save')
-      
       const savedPost = await response.json()
-      if (!post.id) {
-        setPost(prev => ({ ...prev, id: savedPost.id }))
-      }
-      
+      if (!response.ok) throw new Error(savedPost.error || 'The article could not be saved.')
+      setPost(prev => ({ ...prev, id: savedPost.id, status: savedPost.status, updated_at: savedPost.updated_at, published_at: savedPost.published_at }))
       setLastSaved(new Date())
-      if (isManual) {
-        // Optional toast
-      }
     } catch (error) {
-      console.error(error)
+      setSaveError(error instanceof Error ? error.message : 'The article could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -256,13 +266,13 @@ export function PostEditor({ initialPost, categories }: PostEditorProps) {
         
         <div className="flex items-center gap-2 text-[12px] text-[#8A94A6]">
           <div className={`w-1.5 h-1.5 rounded-full ${saving ? 'bg-[#FFC107] animate-pulse' : 'bg-[#00C48C]'}`}></div>
-          {saving ? 'Saving...' : lastSaved ? `Saved automatically ${lastSaved.toLocaleTimeString()}` : 'Draft'}
+          {saving ? 'Saving…' : lastSaved ? `Saved ${lastSaved.toLocaleTimeString()}` : post.status === 'published' ? 'Published' : 'Draft'}
         </div>
 
         <div className="flex items-center gap-2">
-          <button className="flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border-[1.5px] border-[#DDE3EF] bg-transparent text-[#0D1117] font-semibold text-[12px] hover:border-[#0057FF] hover:text-[#0057FF] transition-all">
-            <Eye size={14} /> Preview
-          </button>
+          {post.status === 'published' && post.slug && <a href={`/${post.locale ?? 'en'}/blog/${encodeURIComponent(post.slug)}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border-[1.5px] border-[#DDE3EF] bg-transparent text-[#0D1117] font-semibold text-[12px] hover:border-[#0057FF] hover:text-[#0057FF] transition-all">
+            <Eye size={14} /> View live
+          </a>}
           <button className="flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border-[1.5px] border-[#DDE3EF] bg-transparent text-[#0D1117] font-semibold text-[12px] hover:border-[#0057FF] hover:text-[#0057FF] transition-all">
             <Calendar size={14} /> Schedule
           </button>
@@ -272,14 +282,20 @@ export function PostEditor({ initialPost, categories }: PostEditorProps) {
             <span className="text-[12px] font-bold text-[#0057FF]">{post.status?.toUpperCase() || 'DRAFT'}</span>
           </div>
 
+          {post.status !== 'published' && (
+            <button type="button" disabled={saving} onClick={() => handleSave('draft')} className="rounded-lg border border-border px-3 py-2 text-xs font-bold disabled:opacity-50">Save draft</button>
+          )}
           <button 
-            onClick={() => handleSave()}
+            type="button"
+            disabled={saving}
+            onClick={() => handleSave('published')}
             className="bg-[#00C48C] text-white px-5 py-2 rounded-[8px] font-bold text-[13px] hover:bg-[#00A070] transition-all shadow-[0_4px_12px_rgba(0,196,140,0.2)]"
           >
-            {post.status === 'published' ? 'Update Post' : '🚀 Publish Now'}
+            {post.status === 'published' ? 'Update post' : 'Publish now'}
           </button>
         </div>
       </div>
+      {saveError && <p role="alert" className="border-b border-destructive/25 bg-destructive/10 px-7 py-3 text-sm font-medium text-destructive">{saveError}</p>}
 
       {/* Editor Main Content Area */}
       <div className="w-full p-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5">
@@ -329,6 +345,8 @@ export function PostEditor({ initialPost, categories }: PostEditorProps) {
               </button>
             </div>
           </div>
+
+          <ArticleLayoutFields layout={presentation} onChange={setPresentation} />
 
           {/* Featured Image Section */}
           <div className="bg-white rounded-[14px] border-[1.5px] border-[#DDE3EF] p-7 shadow-sm">
