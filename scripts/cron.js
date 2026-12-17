@@ -25,6 +25,9 @@ async function syncAmazonPrices() {
   if (!response.ok || result?.success !== true || result?.status !== 'success' || result?.logSaved !== true) {
     throw new Error(`Amazon price sync did not report a successful, logged run (HTTP ${response.status}). Check the deployment and sync logs.`);
   }
+  if (!Number.isInteger(result.recordsUpdated) || result.recordsUpdated < 1) {
+    throw new Error('Amazon price sync completed without any price updates. Check the catalog and Amazon offers.');
+  }
 }
 
 syncAmazonPrices().catch((error) => {

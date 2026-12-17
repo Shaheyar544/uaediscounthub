@@ -53,6 +53,7 @@ jobs:
             cp -r public "$ACTIVE_NODEJS/" 2>/dev/null || true
             mkdir -p "$ACTIVE_NODEJS/.next"
             cp -r .next/static "$ACTIVE_NODEJS/.next/" 2>/dev/null || true
+            install -D -m 0644 scripts/cron.js "$ACTIVE_NODEJS/scripts/cron.js"
             mkdir -p "$ACTIVE_NODEJS/tmp"
             
             # Sync config package.json for Hostinger dashboard scanner

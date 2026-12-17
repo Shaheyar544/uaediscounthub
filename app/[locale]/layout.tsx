@@ -20,9 +20,11 @@ const cairo = Cairo({ subsets: ['arabic'], variable: '--font-cairo' })
 export const metadata: Metadata = {
   metadataBase: new URL('https://uaediscounthub.com'),
   alternates: {
+    canonical: './',
     languages: {
       'en-AE': '/en',
       'ar-AE': '/ar',
+      'x-default': '/en',
     },
   },
   title: {
@@ -93,6 +95,37 @@ export default async function RootLayout({
 
   const gaId = settings?.google_analytics_id || ''
 
+  const websiteSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': 'https://uaediscounthub.com/#organization',
+        name: 'UAEDiscountHub',
+        url: 'https://uaediscounthub.com',
+        logo: {
+          '@type': 'ImageObject',
+          url: 'https://uaediscounthub.com/og-image.jpg',
+        },
+        description: 'The #1 AI-powered tech price comparison and verified deals platform in the UAE and GCC.',
+      },
+      {
+        '@type': 'WebSite',
+        '@id': 'https://uaediscounthub.com/#website',
+        url: 'https://uaediscounthub.com',
+        name: 'UAEDiscountHub',
+        publisher: {
+          '@id': 'https://uaediscounthub.com/#organization',
+        },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: 'https://uaediscounthub.com/en/search?q={search_term_string}',
+          'query-input': 'required name=search_term_string',
+        },
+      },
+    ],
+  }
+
   return (
     <html
       lang={locale}
@@ -102,6 +135,11 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-screen bg-background text-foreground font-body antialiased overflow-x-hidden" suppressHydrationWarning>
+        {/* Site-wide Schema.org Structured Data */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
+        />
         {/* Google Analytics */}
         {gaId && (
           <>

@@ -13,9 +13,81 @@ import {
 import { sanitizeRichHtml } from '@/lib/sanitize-html'
 import { createClient }      from '@/utils/supabase/server'
 import { notFound }     from 'next/navigation'
+import type { Metadata } from 'next'
 import { PriceAlertTrigger } from '@/components/product/PriceAlertTrigger'
 import { TrackView }         from '@/components/product/TrackView'
 import Link from 'next/link'
+import { getUaePriceMonth } from '@/lib/monthly-prices'
+import { readMonthlyPrices } from '@/lib/monthly-price-history'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string; slug: string }>
+}): Promise<Metadata> {
+  const { slug, locale } = await params
+  const supabase = await createClient()
+
+  const { data: product } = await supabase
+    .from('products')
+    .select(`
+      name_en, name_ar, description_en, description_ar, image_url,
+      categories(name_en),
+      product_prices(current_price)
+    `)
+    .eq('slug', slug)
+    .single()
+
+  if (!product) {
+    return {
+      title: 'Product Not Found | UAEDISCOUNTHUB',
+    }
+  }
+
+  const isArabic = locale === 'ar'
+  const productName = (isArabic && product.name_ar) ? product.name_ar : product.name_en
+  const minPrice = Array.isArray(product.product_prices) && product.product_prices.length > 0
+    ? Math.min(...product.product_prices.map((p: any) => Number(p.current_price || 0)).filter((p: number) => p > 0))
+    : null
+
+  const priceText = minPrice ? ` from AED ${minPrice}` : ''
+  const title = isArabic
+    ? `سعر ${productName} في الإمارات ومقارنة العروض | UAEDISCOUNTHUB`
+    : `${productName} Price in UAE & Best Deals Comparison${priceText} | UAEDISCOUNTHUB`
+
+  const description = isArabic
+    ? `قارن أسعار ${productName} بين أمازون الإمارات، نون، شرف دي جي واحصل على أفضل صفقة مع تتبع الأسعار المباشر.`
+    : `Compare ${productName} prices across Amazon AE, Noon, Sharaf DG and more. Best deals${priceText} with real-time price tracking and verified discount coupons.`
+
+  const canonicalUrl = `https://uaediscounthub.com/${locale}/product/${slug}`
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        'en-AE': `https://uaediscounthub.com/en/product/${slug}`,
+        'ar-AE': `https://uaediscounthub.com/ar/product/${slug}`,
+        'x-default': `https://uaediscounthub.com/en/product/${slug}`,
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      siteName: 'UAEDISCOUNTHUB',
+      images: product.image_url ? [{ url: product.image_url, alt: productName }] : undefined,
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: product.image_url ? [product.image_url] : undefined,
+    },
+  }
+}
 
 export default async function ProductPage({
   params,
@@ -48,26 +120,42 @@ export default async function ProductPage({
     .select(`
       price, original_price, discount_percent,
       affiliate_url, coupon_code, coupon_discount,
-      in_stock, is_best_price,
+      in_stock, is_best_price, last_checked,
       stores(name, logo_url)
     `)
     .eq('product_id', product.id)
     .order('price', { ascending: true })
 
-  // ── Fetch price history via standard server client ────────────────────────
-  const { data: priceHistoryRaw, error: phError } = await supabase
+  const priceMonth = getUaePriceMonth()
+  // Pick one retailer so prices from different storefronts never form one line.
+  const { data: latestObservation, error: latestObservationError } = await supabase
     .from('price_history')
-    .select('price, recorded_at')
+    .select('store_id, stores(name)')
     .eq('product_id', product.id)
-    .order('recorded_at', { ascending: true })
-    .limit(90)
-  if (phError) console.error('❌ price_history fetch failed:', phError.message)
-  console.log(`📊 Chart data points for ${product.id}:`, priceHistoryRaw?.length ?? 0)
+    .eq('currency', 'AED')
+    .gt('price', 0)
+    .gte('recorded_at', priceMonth.start)
+    .lt('recorded_at', priceMonth.end)
+    .lte('recorded_at', priceMonth.asOf)
+    .order('recorded_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
-  const priceHistory = (priceHistoryRaw || []).map(h => ({
-    price:       Number(h.price),
-    recorded_at: h.recorded_at as string,
-  }))
+  if (latestObservationError) console.error('Price history source lookup failed:', latestObservationError.message)
+  let priceHistory: { price: number; recorded_at: string }[] = []
+  if (latestObservation) {
+    try {
+      priceHistory = await readMonthlyPrices(supabase, priceMonth, {
+        productId: product.id,
+        storeId: latestObservation.store_id,
+      })
+    } catch (historyError) {
+      console.error('Price history lookup failed:', historyError)
+    }
+  }
+  const historicalStore = latestObservation?.stores as { name: string } | { name: string }[] | null | undefined
+  const historyStore = Array.isArray(historicalStore) ? historicalStore[0]?.name : historicalStore?.name
 
   // ── Build price list ─────────────────────────────────────────────────────
   const categoryName  = (product.categories as any)?.name_en || 'Uncategorized'
@@ -87,6 +175,7 @@ export default async function ProductPage({
     hasTabby: boolean
     isLowest?: boolean
     affiliateUrl: string
+    lastChecked?: string | null
     couponCode?: string
     couponDiscount?: string
   }
@@ -110,6 +199,7 @@ export default async function ProductPage({
         hasTabby:      true,
         isLowest:      p.is_best_price || i === 0,
         affiliateUrl:  p.affiliate_url || '#',
+        lastChecked:   p.last_checked,
         couponCode:    p.coupon_code   || undefined,
         couponDiscount: p.coupon_discount || undefined,
       }
@@ -154,8 +244,77 @@ export default async function ProductPage({
   const hasCoupons = finalPrices.some(p => p.couponCode)
   const sanitizedDescription = sanitizeRichHtml(product.description_en || product.description || '')
 
+  const validPrices = finalPrices.map(p => p.price).filter(p => p > 0)
+  const lowPrice = validPrices.length > 0 ? Math.min(...validPrices) : undefined
+  const highPrice = validPrices.length > 0 ? Math.max(...validPrices) : undefined
+
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: locale === 'ar' && product.name_ar ? product.name_ar : (product.name_en || product.name),
+    image: allImages.length > 0 ? allImages : (product.image_url ? [product.image_url] : undefined),
+    description: locale === 'ar' && product.description_ar ? product.description_ar : product.description_en,
+    category: categoryName,
+    brand: {
+      '@type': 'Brand',
+      name: product.brand || 'Electronics',
+    },
+    offers: lowPrice ? {
+      '@type': 'AggregateOffer',
+      priceCurrency: 'AED',
+      lowPrice: lowPrice,
+      highPrice: highPrice || lowPrice,
+      offerCount: finalPrices.length || 1,
+      offers: finalPrices.map((p) => ({
+        '@type': 'Offer',
+        price: p.price,
+        priceCurrency: 'AED',
+        seller: {
+          '@type': 'Organization',
+          name: p.store,
+        },
+        availability: p.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        url: p.affiliateUrl || `https://uaediscounthub.com/${locale}/product/${slug}`,
+      })),
+    } : undefined,
+  }
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: locale === 'ar' ? 'الرئيسية' : 'Home',
+        item: `https://uaediscounthub.com/${locale}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: categoryName,
+        item: `https://uaediscounthub.com/${locale}/category/${categorySlug}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: product.name_en || product.name,
+        item: `https://uaediscounthub.com/${locale}/product/${slug}`,
+      },
+    ],
+  }
+
   return (
     <div className="product-page-container w-full max-w-[1200px] mx-auto px-4 md:px-6 py-6 md:py-10">
+      {/* Product & Breadcrumb Schema.org Structured Data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
       {/* Track this product view for "Recently Viewed" on homepage */}
       <TrackView
         id={product.id}
@@ -337,7 +496,7 @@ export default async function ProductPage({
       </div>
 
       {/* FIX 5D: Real price history chart */}
-      <PriceHistoryChart history={priceHistory} />
+      <PriceHistoryChart history={priceHistory} store={historyStore} month={priceMonth} />
 
       {/* FIX 6: Pros & Cons — hidden when no real data */}
       <ProsConsGrid pros={product.pros ?? undefined} cons={product.cons ?? undefined} />

@@ -72,6 +72,14 @@ To deploy on a Hostinger VPS:
    pm2 save
    ```
 
+### Amazon price refresh on Hostinger Node.js hosting
+
+Use **Advanced → Cron Jobs → Node.js** to run the deployed `scripts/cron.js` with Hostinger's prefilled environment-file option. The site needs `IMPORT_API_KEY`, Amazon Creators API credentials and partner tag, and `AMAZON_MANUAL_MODE=false`.
+
+Use `15 */6 * * *` in Hostinger's UTC schedule for four runs per day (04:15, 10:15, 16:15, and 22:15 UAE time). Keep one price-sync job. Use **Run now** after deployment and verify that **View Output** reports `status: "success"`, `recordsUpdated` above zero, and `logSaved: true`. Verify a subsequent scheduled run in `api_sync_logs` to confirm that the schedule is active.
+
+Each usable Amazon offer creates a price observation through the existing sync. If a product has no usable offer, its last recorded price and timestamp remain visible. The price chart marks gaps of more than 24 hours instead of implying that a price was checked during that period.
+
 ## 📂 Project Structure
 
 - `/app`: Next.js pages and routing.

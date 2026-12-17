@@ -22,6 +22,7 @@ source-of-truth:
 ## 2. Multi-Store Pricing & Price History Rules
 * **Price Refresh Interval**: Amazon prices are synced every 6 hours via the automated cron endpoint.
 * **Price History Logging**: Every price update records a point in `price_history` with the current price, ASIN, and timestamp (`recorded_at = NOW()`).
+* **Monthly Chart**: Shows AED readings for the current UAE calendar month from a single retailer. The opening price is that retailer's first recorded price of the month, and the monthly low shows when the lowest reading occurred.
 * **Pricing Disclaimer**: Real-time prices may fluctuate on merchant sites; the final price shown on the retailer's checkout page is legally binding.
 
 ---
@@ -41,6 +42,7 @@ source-of-truth:
 * **Discount Calculation**: `discount_percent` is strictly calculated as:
   $$\text{discount\_percent} = \text{round}\left(\frac{\text{original\_price} - \text{deal\_price}}{\text{original\_price}} \times 100\right)$$
 * **Deal Validity**: A deal is publicly visible only when `is_active = true` AND (`expires_at` is NULL OR `expires_at > NOW()`).
+* **Automatic Monthly Deals**: For each product and retailer, compare the newest AED reading to its first reading in the UAE calendar month. A drop of at least 20% qualifies while the latest reading and matching in-stock offer are no more than 24 hours old. Show the cheapest qualifying offer per active product. The section is recalculated from price history and does not create or modify curated deal records.
 
 ---
 

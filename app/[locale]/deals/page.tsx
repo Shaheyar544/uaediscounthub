@@ -1,15 +1,46 @@
 import { createClient } from '@/utils/supabase/server'
 import type { Metadata } from 'next'
 import { DealsCatalog, type PublicDeal } from '@/components/deals/DealsCatalog'
+import { getMonthlyDeals } from '@/lib/monthly-deals'
+import { getUaePriceMonth } from '@/lib/monthly-prices'
 
 export const revalidate = 300
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
+  const isArabic = locale === 'ar'
+  const title = isArabic
+    ? 'أفضل العروض وتخفيضات اليوم في الإمارات | UAEDISCOUNTHUB'
+    : 'Today\'s Best Tech Deals & Price Drops in UAE | UAEDISCOUNTHUB'
+  const description = isArabic
+    ? 'اكتشف أفضل صفقات الإلكترونيات والأسعار المحدثة وتخفيضات اليوم في الإمارات والسعودية والخليج.'
+    : 'Discover live UAE tech deals, price drops, and verified savings across Amazon AE, Noon, and Sharaf DG.'
+
+  const canonicalUrl = `https://uaediscounthub.com/${locale}/deals`
+
   return {
-    title: 'Today\'s Best Deals in UAE | UAEDiscountHub',
-    description: 'Discover live UAE product deals, current prices, previous prices, and verified savings from trusted retailers.',
-    alternates: { canonical: `/${locale}/deals` },
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        'en-AE': 'https://uaediscounthub.com/en/deals',
+        'ar-AE': 'https://uaediscounthub.com/ar/deals',
+        'x-default': 'https://uaediscounthub.com/en/deals',
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      siteName: 'UAEDISCOUNTHUB',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   }
 }
 
@@ -26,9 +57,10 @@ function first<T>(value: T | T[] | null | undefined) {
 export default async function DealsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   const supabase = await createClient()
-  const now = new Date().toISOString()
+  const month = getUaePriceMonth()
+  const now = month.asOf
 
-  const { data, error } = await supabase
+  const [curated, monthly] = await Promise.allSettled([supabase
     .from('deals')
     .select(`
       id, title_en, image_url, deal_price, final_price, original_price, discount_percent,
@@ -40,7 +72,10 @@ export default async function DealsPage({ params }: { params: Promise<{ locale: 
     .or(`expires_at.is.null,expires_at.gt.${now}`)
     .or(`starts_at.is.null,starts_at.lte.${now}`)
     .order('created_at', { ascending: false })
-    .limit(120)
+    .limit(120), getMonthlyDeals(supabase, month)])
+  const data = curated.status === 'fulfilled' ? curated.value.data : null
+  const error = curated.status === 'fulfilled' ? curated.value.error : curated.reason
+  if (monthly.status === 'rejected') console.error('Monthly price drops could not be loaded:', monthly.reason)
 
   const deals: PublicDeal[] = ((data ?? []) as any[]).map((deal) => {
     const product = first(deal.products)
@@ -62,5 +97,10 @@ export default async function DealsPage({ params }: { params: Promise<{ locale: 
     }
   })
 
-  return <DealsCatalog locale={locale} deals={deals} errorMessage={error ? 'Deals are temporarily unavailable. Please try again shortly.' : null} />
+  return <DealsCatalog
+    locale={locale}
+    deals={[...deals, ...(monthly.status === 'fulfilled' ? monthly.value : [])]}
+    errorMessage={error ? 'Deals are temporarily unavailable. Please try again shortly.' : null}
+    monthlyUnavailable={monthly.status === 'rejected'}
+  />
 }

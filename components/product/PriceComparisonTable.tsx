@@ -1,8 +1,8 @@
 import Image from 'next/image'
-import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
-import { CheckCircle2, TrendingDown, Truck, CreditCard, ChevronRight } from 'lucide-react'
+import { TrendingDown, Truck, CreditCard, ChevronRight } from 'lucide-react'
 import { AffiliateLink } from '@/components/common/AffiliateLink'
+import { formatPriceCheck } from '@/lib/price-checks'
 
 interface VendorPrice {
     store: string;
@@ -15,14 +15,23 @@ interface VendorPrice {
     hasTabby: boolean;
     isLowest?: boolean;
     affiliateUrl: string;
+    lastChecked?: string | null;
+}
+
+function OfferCheckTime({ timestamp }: { timestamp?: string | null }) {
+    const checkedAt = formatPriceCheck(timestamp)
+    return (
+        <p className="px-4 pb-3 text-[11px] text-muted-foreground md:px-6">
+            {checkedAt ? <>Last checked <time dateTime={timestamp ?? undefined}>{checkedAt}</time></> : 'Last check unavailable'}
+        </p>
+    )
 }
 
 export function PriceComparisonTable({ prices }: { prices: VendorPrice[] }) {
     return (
         <div className="price-comparison-container my-10 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <div className="table-header bg-secondary/50 px-4 md:px-6 py-4 border-b border-border flex items-center justify-between">
-                <h3 className="text-[17px] font-bold text-foreground">Live Price Comparison</h3>
-                <span className="hidden sm:block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Prices updated 2hr ago</span>
+                <h3 className="text-[17px] font-bold text-foreground">Price Comparison</h3>
             </div>
 
             <div className="table-body divide-y divide-border/60">
@@ -31,7 +40,7 @@ export function PriceComparisonTable({ prices }: { prices: VendorPrice[] }) {
                     <div>Store</div>
                     <div>Delivery Status</div>
                     <div>COD / Tabby</div>
-                    <div className="text-center">Current Price</div>
+                    <div className="text-center">Last Checked Price</div>
                     <div className="text-right">Action</div>
                 </div>
 
@@ -135,6 +144,7 @@ export function PriceComparisonTable({ prices }: { prices: VendorPrice[] }) {
                                 </AffiliateLink>
                             </div>
                         </div>
+                        <OfferCheckTime timestamp={p.lastChecked} />
                     </div>
                 ))}
             </div>

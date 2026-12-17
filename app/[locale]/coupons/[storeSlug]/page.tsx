@@ -10,7 +10,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ locale: string; storeSlug: string }>
 }): Promise<Metadata> {
-  const { storeSlug } = await params
+  const { storeSlug, locale } = await params
   const supabase = await createClient()
 
   const { data: store } = await supabase
@@ -19,11 +19,42 @@ export async function generateMetadata({
     .eq('slug', storeSlug)
     .single()
 
-  if (!store) return { title: 'Store Not Found' }
+  if (!store) return { title: 'Store Not Found | UAEDISCOUNTHUB' }
+
+  const isArabic = locale === 'ar'
+  const title = isArabic
+    ? `أكواد خصم وكوبونات ${store.name} في الإمارات 2026 | UAEDISCOUNTHUB`
+    : `${store.name} Coupon Codes & Promo Codes 2026 | UAEDISCOUNTHUB`
+
+  const description = isArabic
+    ? `وفر أكثر مع أكواد خصم وعروض ${store.name} الموثوقة. محدثة يومياً للاستخدام الفوري في الإمارات.`
+    : `Save with verified ${store.name} promo codes and deals in the UAE. Updated daily. Copy and use instantly.`
+
+  const canonicalUrl = `https://uaediscounthub.com/${locale}/coupons/${storeSlug}`
 
   return {
-    title: `${store.name} Coupon Codes & Promo Codes 2025 | UAE Discount Hub`,
-    description: `Save with verified ${store.name} promo codes and deals. Updated daily. Copy and use instantly in the UAE.`,
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        'en-AE': `https://uaediscounthub.com/en/coupons/${storeSlug}`,
+        'ar-AE': `https://uaediscounthub.com/ar/coupons/${storeSlug}`,
+        'x-default': `https://uaediscounthub.com/en/coupons/${storeSlug}`,
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      siteName: 'UAEDISCOUNTHUB',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   }
 }
 

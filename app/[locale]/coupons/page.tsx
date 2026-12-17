@@ -10,17 +10,38 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>
 }): Promise<Metadata> {
   const { locale } = await params
+  const isArabic = locale === 'ar'
+  const title = isArabic
+    ? 'أكواد خصم وكوبونات الإمارات 2026 | UAEDISCOUNTHUB'
+    : 'Verified UAE Coupon Codes & Promo Codes 2026 | UAEDISCOUNTHUB'
+  const description = isArabic
+    ? 'احصل على أقوى أكواد خصم وكوبونات فعالة لأمازون الإمارات، نون، شرف دي جي، كارفور والمزيد. محدثة يومياً.'
+    : 'Find verified coupon codes for Amazon UAE, Noon, Sharaf DG, Carrefour & more. Updated daily. Copy & save instantly.'
+
+  const canonicalUrl = `https://uaediscounthub.com/${locale}/coupons`
+
   return {
-    title: 'UAE Coupon Codes & Promo Codes 2025 | UAE Discount Hub',
-    description:
-      'Find verified coupon codes for Amazon UAE, Noon, Sharaf DG, Carrefour & more. Updated daily. Copy & save instantly.',
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        'en-AE': 'https://uaediscounthub.com/en/coupons',
+        'ar-AE': 'https://uaediscounthub.com/ar/coupons',
+        'x-default': 'https://uaediscounthub.com/en/coupons',
+      },
+    },
     openGraph: {
-      title: 'UAE Coupon Codes & Promo Codes 2025',
-      description: "Verified promo codes for UAE's top stores — updated daily.",
+      title,
+      description,
+      url: canonicalUrl,
+      siteName: 'UAEDISCOUNTHUB',
       type: 'website',
     },
-    alternates: {
-      canonical: `/${locale}/coupons`,
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
     },
   }
 }

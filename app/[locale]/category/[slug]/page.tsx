@@ -1,6 +1,52 @@
 import { DealCard } from '@/components/home/DealCard'
 import { FacetedFilters } from '@/components/search/FacetedFilters'
 import { createClient } from '@/utils/supabase/server'
+import type { Metadata } from 'next'
+
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ locale: string; slug: string }>
+}): Promise<Metadata> {
+    const { slug, locale } = await params
+    const categoryName = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+    const isArabic = locale === 'ar'
+
+    const title = isArabic
+        ? `عروض وتخفيضات ${categoryName} في الإمارات | UAEDISCOUNTHUB`
+        : `Best ${categoryName} Deals & Price Comparison in UAE | UAEDISCOUNTHUB`
+
+    const description = isArabic
+        ? `تسوق أفضل عروض وتخفيضات ${categoryName} في الإمارات والخليج. قارن الأسعار بين المتاجر الكبرى واحصل على أفضل صفقة.`
+        : `Explore top-rated ${categoryName} discounts and deals in the UAE & GCC. Compare real-time prices across Amazon AE, Noon, and Sharaf DG.`
+
+    const canonicalUrl = `https://uaediscounthub.com/${locale}/category/${slug}`
+
+    return {
+        title,
+        description,
+        alternates: {
+            canonical: canonicalUrl,
+            languages: {
+                'en-AE': `https://uaediscounthub.com/en/category/${slug}`,
+                'ar-AE': `https://uaediscounthub.com/ar/category/${slug}`,
+                'x-default': `https://uaediscounthub.com/en/category/${slug}`,
+            },
+        },
+        openGraph: {
+            title,
+            description,
+            url: canonicalUrl,
+            siteName: 'UAEDISCOUNTHUB',
+            type: 'website',
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title,
+            description,
+        },
+    }
+}
 
 export default async function CategoryPage({
     params,
@@ -49,9 +95,34 @@ export default async function CategoryPage({
     const { data: products } = await query.order('created_at', { ascending: false })
 
     const validProducts = products || []
+    const { locale } = await params
+    const categoryDisplayName = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+
+    const breadcrumbSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+            {
+                '@type': 'ListItem',
+                position: 1,
+                name: locale === 'ar' ? 'الرئيسية' : 'Home',
+                item: `https://uaediscounthub.com/${locale}`,
+            },
+            {
+                '@type': 'ListItem',
+                position: 2,
+                name: categoryDisplayName,
+                item: `https://uaediscounthub.com/${locale}/category/${slug}`,
+            },
+        ],
+    }
 
     return (
         <div className="w-full max-w-7xl mx-auto px-4 py-8">
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+            />
             <div className="mb-8">
                 <h1 className="text-4xl font-extrabold capitalize text-primary">{categoryQueryName} Deals</h1>
                 <p className="text-muted-foreground mt-2">Find the best prices and deep specs for {categoryQueryName} across the GCC.</p>

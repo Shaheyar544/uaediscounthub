@@ -44,6 +44,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .select('slug, updated_at, locale, canonical_url')
         .eq('status', 'published')
 
+    // Fetch all active stores for coupon pages
+    const { data: stores } = await supabase
+        .from('stores')
+        .select('slug, updated_at')
+
     const productEntries: MetadataRoute.Sitemap = (products || []).flatMap((product) => {
         const enUrl = `${baseUrl}/en/product/${product.slug}`
         const arUrl = `${baseUrl}/ar/product/${product.slug}`
@@ -215,5 +220,38 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         }),
     ]
 
-    return [...staticEntries, ...productEntries, ...categoryEntries, ...pageEntries, ...blogEntries]
+    const storeEntries: MetadataRoute.Sitemap = (stores || []).flatMap((store) => {
+        const enUrl = `${baseUrl}/en/coupons/${store.slug}`
+        const arUrl = `${baseUrl}/ar/coupons/${store.slug}`
+        const lastMod = store.updated_at ? new Date(store.updated_at) : new Date()
+
+        return [
+            {
+                url: enUrl,
+                lastModified: lastMod,
+                changeFrequency: 'daily',
+                priority: 0.8,
+                alternates: {
+                    languages: {
+                        en: enUrl,
+                        ar: arUrl,
+                    },
+                },
+            },
+            {
+                url: arUrl,
+                lastModified: lastMod,
+                changeFrequency: 'daily',
+                priority: 0.8,
+                alternates: {
+                    languages: {
+                        en: enUrl,
+                        ar: arUrl,
+                    },
+                },
+            },
+        ]
+    })
+
+    return [...staticEntries, ...productEntries, ...categoryEntries, ...pageEntries, ...blogEntries, ...storeEntries]
 }
