@@ -37,7 +37,7 @@ export function AffiliateLink({
         <a
             href={href}
             target="_blank"
-            rel="noopener noreferrer nofollow"
+            rel="noopener noreferrer sponsored nofollow"
             onClick={handleClick}
             className={className}
             style={style}
