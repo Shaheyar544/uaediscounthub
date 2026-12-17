@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ImageIcon, ZoomIn, ZoomOut } from 'lucide-react'
 import { resolveMediaUrl } from '@/lib/media'
 
 interface ProductGalleryProps {
@@ -15,86 +16,82 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [isZoomed, setIsZoomed]           = useState(false)
   const [zoomPos, setZoomPos]             = useState({ x: 50, y: 50 })
-
-  if (validImages.length === 0) {
-    return (
-      <div className="aspect-square bg-[#F6F8FC] rounded-[24px] border border-[#DDE3EF] flex items-center justify-center text-[#8A94A6] text-xl font-bold">
-        No Image
-      </div>
-    )
-  }
+  const [failedImage, setFailedImage] = useState<string>()
+  const activeImage = validImages[selectedIndex] || validImages[0]
 
   return (
-    <div className="flex flex-col-reverse gap-3 md:flex-row">
-      {/* Thumbnail strip — horizontal scroll on mobile, vertical on desktop */}
-      {validImages.length > 1 && (
+    <div className="rounded-[22px] border border-border bg-secondary/45 p-2.5 sm:p-4">
+      <div className="relative overflow-hidden rounded-[16px] bg-white">
         <div
-          className="flex flex-row gap-2 overflow-x-auto md:flex-col md:overflow-y-auto md:overflow-x-visible md:max-h-[500px]"
-          style={{ scrollbarWidth: 'thin', scrollbarColor: '#DDE3EF transparent' }}
+          className="grid aspect-[5/4] place-items-center overflow-hidden p-5 sm:p-9"
+          onMouseMove={(event) => {
+            if (!isZoomed) return
+            const rect = event.currentTarget.getBoundingClientRect()
+            setZoomPos({
+              x: ((event.clientX - rect.left) / rect.width) * 100,
+              y: ((event.clientY - rect.top) / rect.height) * 100,
+            })
+          }}
         >
+          {activeImage && failedImage !== activeImage ? (
+            <img
+              src={activeImage}
+              alt={productName}
+              className="size-full min-h-0 object-contain transition-transform duration-200 motion-reduce:transition-none"
+              style={isZoomed ? { transform: 'scale(2)', transformOrigin: `${zoomPos.x}% ${zoomPos.y}%` } : undefined}
+              onError={() => setFailedImage(activeImage)}
+              draggable={false}
+            />
+          ) : (
+            <div className="grid gap-2 justify-items-center text-sm text-slate-600">
+              <ImageIcon className="size-7" aria-hidden="true" />
+              Image unavailable
+            </div>
+          )}
+        </div>
+        {validImages.length > 1 && (
+          <span className="pointer-events-none absolute end-3 top-3 rounded-full bg-[#eef3f8] px-3 py-1.5 text-xs font-semibold tabular-nums text-[#203957]">
+            {selectedIndex + 1} / {validImages.length}
+          </span>
+        )}
+        {activeImage && failedImage !== activeImage && (
+          <button
+            type="button"
+            aria-label={isZoomed ? 'Zoom out' : 'Zoom in'}
+            aria-pressed={isZoomed}
+            onClick={() => { setIsZoomed(!isZoomed); setZoomPos({ x: 50, y: 50 }) }}
+            className="absolute bottom-3 end-3 grid size-11 place-items-center rounded-full border border-[#dce5f0] bg-white text-[#183555] shadow-sm hover:bg-[#eef4fb] focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            {isZoomed ? <ZoomOut className="size-4" /> : <ZoomIn className="size-4" />}
+          </button>
+        )}
+      </div>
+
+      {validImages.length > 1 && (
+        <div className="mt-2.5 flex gap-2 overflow-x-auto p-1 [scrollbar-width:thin] sm:mt-3">
           {validImages.map((img, i) => (
             <button
-              key={i}
+              key={`${img}-${i}`}
               type="button"
-              onClick={() => setSelectedIndex(i)}
-              className={`w-[60px] h-[60px] md:w-[68px] md:h-[68px] rounded-[10px] border-2 p-1 transition-all shrink-0 bg-white ${
+              aria-label={`Show product photo ${i + 1}`}
+              aria-pressed={selectedIndex === i}
+              onClick={() => { setSelectedIndex(i); setIsZoomed(false) }}
+              className={`size-12 shrink-0 rounded-xl border bg-white p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-[60px] ${
                 selectedIndex === i
-                  ? 'border-[#0057FF] shadow-[0_0_0_2px_rgba(0,87,255,0.15)]'
-                  : 'border-[#DDE3EF] hover:border-[#8A94A6]'
+                  ? 'border-[#2664a4] ring-1 ring-[#2664a4]'
+                  : 'border-[#dce5f0] hover:border-[#688aaf]'
               }`}
             >
               <img
                 src={img}
-                alt={`${productName} view ${i + 1}`}
-                className="w-full h-full object-contain"
+                alt=""
+                className="size-full object-contain"
               />
             </button>
           ))}
         </div>
       )}
 
-      {/* Main image with zoom */}
-      <div
-        className="relative flex-1 overflow-hidden rounded-[24px] border border-[#DDE3EF] bg-white shadow-sm cursor-zoom-in"
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect()
-          setZoomPos({
-            x: ((e.clientX - rect.left) / rect.width)  * 100,
-            y: ((e.clientY - rect.top)  / rect.height) * 100,
-          })
-          setIsZoomed(true)
-        }}
-        onMouseLeave={() => setIsZoomed(false)}
-      >
-        {/* FIX 1: TOP DEAL badge */}
-        <div className="absolute top-4 left-4 z-10">
-          <span
-            className="inline-flex items-center gap-1 bg-gradient-to-r from-orange-500 to-red-500 text-white font-bold px-3 py-1 rounded-full shadow-lg border-2 border-white text-xs uppercase tracking-wide"
-            style={{ textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}
-          >
-            🔥 TOP DEAL
-          </span>
-        </div>
-
-        <div className="aspect-square flex items-center justify-center p-10 overflow-hidden">
-          <img
-            src={validImages[selectedIndex]}
-            alt={productName}
-            className="w-full h-full object-contain transition-transform duration-150 select-none"
-            style={isZoomed ? {
-              transform:       'scale(2.5)',
-              transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
-            } : {}}
-            draggable={false}
-          />
-        </div>
-
-        {isZoomed && (
-          <div className="absolute top-4 right-4 bg-black/50 text-white text-[10px] font-bold px-2.5 py-1 rounded-full pointer-events-none">
-            🔍 Zoom
-          </div>
-        )}
-      </div>
     </div>
   )
 }

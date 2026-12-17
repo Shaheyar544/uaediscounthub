@@ -1,8 +1,8 @@
-'use client'
-
 import React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { BlogImage } from '@/components/blog/BlogImage'
+import { defaultBlogPresentation, splitBlogContent } from '@/lib/blog-presentation'
 import { BlogPost } from '@/types/blog'
 import { Clock, MessageCircle } from 'lucide-react'
 
@@ -20,22 +20,20 @@ export function BlogCard({ post, variant = 'default', locale = 'en' }: BlogCardP
   const postUrl = `/${locale}/blog/${post.slug}`
   const authorName = post.author?.display_name || 'UAEDiscountHub Editorial'
   const authorInitial = authorName[0] || 'A'
+  const { html, presentation } = splitBlogContent(post.content)
+  const layout = presentation ?? defaultBlogPresentation(post.slug)
+  const productPhoto = layout.kind === 'comparison' && !(layout.guide.useCover ?? Boolean(layout.guide.cover))
+  const cover = post.featured_image || (layout.kind === 'comparison' && !productPhoto ? layout.guide.cover : undefined)
+  const imageFit = productPhoto
+    ? 'bg-white object-contain p-5 pt-12'
+    : 'object-cover'
 
   // Featured Post Layout (Large horizontal card)
   if (variant === 'featured') {
     return (
       <div className="group relative grid grid-cols-1 md:grid-cols-[1.2fr_1fr] overflow-hidden rounded-[14px] border-[1.5px] border-[#DDE3EF] bg-white transition-all duration-200 hover:border-[#0057FF] hover:shadow-[0_8px_40px_rgba(0,87,255,0.12)]">
-        <div className="relative h-64 md:h-full min-h-[260px] bg-gradient-to-br from-[#0D1B3E] to-[#0057FF] flex items-center justify-center overflow-hidden">
-          {post.featured_image ? (
-            <Image
-              src={post.featured_image}
-              alt={post.title}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <span className="text-6xl">🛍️</span>
-          )}
+        <div className="relative aspect-video md:aspect-auto md:min-h-[260px] overflow-hidden">
+          <BlogImage src={cover} className={imageFit} priority />
           {post.is_featured && (
             <span className="absolute top-3 right-3 bg-[#FF6B00] text-white text-[10px] font-bold px-2 py-1 rounded-[4px] tracking-[0.5px] uppercase">
               EXCLUSIVE
@@ -52,7 +50,7 @@ export function BlogCard({ post, variant = 'default', locale = 'en' }: BlogCardP
             </h2>
           </Link>
           <p className="text-[#4B5675] text-[13px] leading-[1.6] mb-4 line-clamp-3">
-            {post.excerpt || post.content.substring(0, 160).replace(/<[^>]+>/g, '')}
+            {post.excerpt || html.replace(/<[^>]+>/g, '').slice(0, 160)}
           </p>
           <div className="flex items-center gap-3 mb-4">
             {post.author?.avatar_url ? (
@@ -89,11 +87,7 @@ export function BlogCard({ post, variant = 'default', locale = 'en' }: BlogCardP
     return (
       <Link href={postUrl} className="group flex gap-3 py-3 border-b border-[#DDE3EF] last:border-none last:pb-0">
         <div className="w-14 h-14 rounded-[8px] bg-[#e8f0ff] flex-shrink-0 flex items-center justify-center text-2xl overflow-hidden relative">
-          {post.featured_image ? (
-            <Image src={post.featured_image} alt={post.title} fill className="object-cover" />
-          ) : (
-            <span>📝</span>
-          )}
+          <BlogImage src={cover} className={productPhoto ? 'bg-white object-contain p-1' : 'object-cover'} />
         </div>
         <div>
           <h4 className="text-[12px] font-semibold text-[#0D1117] leading-[1.4] mb-1 group-hover:text-[#0057FF] transition-colors line-clamp-2">
@@ -110,17 +104,8 @@ export function BlogCard({ post, variant = 'default', locale = 'en' }: BlogCardP
   // Default and Horizontal layouts
   return (
     <div className={`group bg-white rounded-[14px] border-[1.5px] border-[#DDE3EF] overflow-hidden transition-all duration-200 hover:-translate-y-[3px] hover:shadow-[0_8px_40px_rgba(0,87,255,0.12)] hover:border-[#0057FF] ${variant === 'horizontal' ? 'flex flex-col md:flex-row' : ''}`}>
-      <Link href={postUrl} className={`relative block overflow-hidden ${variant === 'horizontal' ? 'w-full md:w-48' : 'w-full aspect-video'} bg-[#e8f0ff]`}>
-        {post.featured_image ? (
-          <Image
-            src={post.featured_image}
-            alt={post.title}
-            fill
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-4xl opacity-50">📰</div>
-        )}
+      <Link href={postUrl} aria-label={post.title} className={`relative block aspect-video overflow-hidden ${variant === 'horizontal' ? 'w-full md:aspect-auto md:w-48 md:shrink-0' : 'w-full'} bg-[#e8f0ff]`}>
+        <BlogImage src={cover} className={imageFit} />
         {post.category && (
           <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.4px]" style={{ backgroundColor: post.category.color || '#e8f0ff', color: '#0057FF' }}>
             {post.category.name}

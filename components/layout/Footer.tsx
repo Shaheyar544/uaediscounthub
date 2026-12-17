@@ -1,114 +1,102 @@
 import Link from 'next/link'
-import { Locale } from '@/i18n/config'
+import { ArrowUpRight, MapPin } from 'lucide-react'
+import type { Locale } from '@/i18n/config'
 import { createClient } from '@/utils/supabase/server'
-import { SocialButtons } from './SocialButtons'
 
 export async function Footer({ locale }: { locale: Locale }) {
-    const supabase = await createClient();
-
+    const supabase = await createClient()
     const { data: footerPages } = await supabase
         .from('pages')
         .select('slug, title_en, title_ar, placement')
         .in('placement', ['footer_c1', 'footer_c2', 'footer_c3'])
         .eq('is_visible', true)
         .eq('status', 'published')
-        .order('sort_order', { ascending: true });
+        .order('sort_order', { ascending: true })
 
-    const quickLinks = footerPages?.filter(p => p.placement === 'footer_c1') || [];
-    const storesPages = footerPages?.filter(p => p.placement === 'footer_c2') || [];
-    const connectPages = footerPages?.filter(p => p.placement === 'footer_c3') || [];
+    const isArabic = locale === 'ar'
+    const columns = [
+        {
+            placement: 'footer_c1',
+            title: isArabic ? 'تسوّق بذكاء' : 'Explore',
+            defaults: [
+                { slug: 'deals', label: isArabic ? 'العروض' : 'Deals' },
+                { slug: 'coupons', label: isArabic ? 'الكوبونات' : 'Coupons' },
+                { slug: 'compare', label: isArabic ? 'مقارنة المنتجات' : 'Compare products' },
+                { slug: 'blog', label: isArabic ? 'أدلة الشراء' : 'Buying guides' },
+            ],
+        },
+        {
+            placement: 'footer_c2',
+            title: isArabic ? 'المتاجر' : 'Stores',
+            defaults: [
+                { slug: 'coupons/amazon-ae', label: isArabic ? 'أمازون الإمارات' : 'Amazon UAE' },
+                { slug: 'coupons/noon', label: isArabic ? 'نون' : 'Noon' },
+                { slug: 'coupons/sharaf-dg', label: isArabic ? 'شرف دي جي' : 'Sharaf DG' },
+            ],
+        },
+        {
+            placement: 'footer_c3',
+            title: isArabic ? 'عن الموقع' : 'Company',
+            defaults: [
+                { slug: 'about', label: isArabic ? 'من نحن' : 'About us' },
+                { slug: 'contact', label: isArabic ? 'اتصل بنا' : 'Contact us' },
+                { slug: 'privacy-policy', label: isArabic ? 'سياسة الخصوصية' : 'Privacy policy' },
+            ],
+        },
+    ]
+    const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Dubai' }).format()
 
     return (
-        <footer className="footer bg-card border-t border-border pt-12 pb-6">
-            <div className="footer-inner max-w-[1280px] mx-auto px-6">
-                <div className="footer-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-10 mb-10">
-                    <div className="footer-brand flex flex-col gap-3">
-                        <div className="footer-brand-name font-display text-[18px] font-extrabold tracking-tight flex items-center gap-2">
-                            <div className="logo-dot w-2 h-2 rounded-full bg-primary" />
+        <footer className="border-t border-[#294360] bg-[radial-gradient(ellipse_at_top_left,#193754,#101e31_60%)] pb-20 text-[#f4f7fb] md:pb-0">
+            <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+                <div className="grid gap-8 py-10 sm:gap-10 sm:py-12 lg:grid-cols-[1fr_2fr] lg:gap-16 lg:py-14">
+                    <div>
+                        <Link href={`/${locale}`} className="inline-flex items-center gap-2.5 rounded-sm font-display text-[1.65rem] font-semibold leading-none tracking-[-0.04em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2d6a9]">
+                            <span className="size-2 rounded-full bg-[#f2d6a9]" aria-hidden="true" />
                             UAEDiscountHub
-                        </div>
-                        <div className="footer-brand-desc text-[13.5px] text-muted-foreground leading-relaxed max-w-[240px]">
-                            AI-powered price comparison and deals platform for the UAE, KSA, and GCC. Find the best tech deals before anyone else.
-                        </div>
-                        <SocialButtons />
+                        </Link>
+                        <p className="mt-4 max-w-[32ch] text-sm leading-6 text-[#c3d2e2]">
+                            {isArabic ? 'قارن الأسعار وتابع انخفاضها واعثر على عروض من متاجر الإمارات.' : 'Compare prices, track price drops, and find offers from UAE retailers.'}
+                        </p>
+                        <Link href={`/${locale}/deals`} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-full border border-[#f2d6a9]/50 px-4 text-sm font-semibold text-[#f2d6a9] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2d6a9]">
+                            {isArabic ? 'تصفّح العروض' : 'Browse deals'}
+                            <ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden="true" />
+                        </Link>
                     </div>
 
-                    <div>
-                        <div className="footer-col-title text-[13px] font-bold text-foreground mb-3.5 tracking-wide">Quick Links</div>
-                        <ul className="footer-links list-none flex flex-col gap-2.5">
-                            {quickLinks.map(page => (
-                                <li key={page.slug}>
-                                    <Link href={`/${locale}/${page.slug}`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">
-                                        {locale === 'ar' ? page.title_ar || page.title_en : page.title_en}
-                                    </Link>
-                                </li>
-                            ))}
-                            {/* Static defaults if empty */}
-                            {quickLinks.length === 0 && (
-                                <>
-                                    <li><Link href={`/${locale}/deals`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Today's Deals</Link></li>
-                                    <li><Link href={`/${locale}/blog`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Tech Blog</Link></li>
-                                </>
-                            )}
-                        </ul>
-                    </div>
-
-                    <div>
-                        <div className="footer-col-title text-[13px] font-bold text-foreground mb-3.5 tracking-wide">Stores</div>
-                        <ul className="footer-links list-none flex flex-col gap-2.5">
-                            {storesPages.map(page => (
-                                <li key={page.slug}>
-                                    <Link href={`/${locale}/${page.slug}`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">
-                                        {locale === 'ar' ? page.title_ar || page.title_en : page.title_en}
-                                    </Link>
-                                </li>
-                            ))}
-                            {storesPages.length === 0 && (
-                                <>
-                                    <li><Link href={`/${locale}/coupons/amazon-ae`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Amazon UAE</Link></li>
-                                    <li><Link href={`/${locale}/coupons/noon`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Noon</Link></li>
-                                    <li><Link href={`/${locale}/coupons/sharaf-dg`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Sharaf DG</Link></li>
-                                </>
-                            )}
-                        </ul>
-                    </div>
-
-                    <div>
-                        <div className="footer-col-title text-[13px] font-bold text-foreground mb-3.5 tracking-wide">Connect</div>
-                        <ul className="footer-links list-none flex flex-col gap-2.5">
-                            {connectPages.map(page => (
-                                <li key={page.slug}>
-                                    <Link href={`/${locale}/${page.slug}`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">
-                                        {locale === 'ar' ? page.title_ar || page.title_en : page.title_en}
-                                    </Link>
-                                </li>
-                            ))}
-                            {connectPages.length === 0 && (
-                                <>
-                                    <li><Link href={`/${locale}/about`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">About Us</Link></li>
-                                    <li><Link href={`/${locale}/contact`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Contact Us</Link></li>
-                                    <li><Link href={`/${locale}/privacy-policy`} className="text-[13.5px] text-muted-foreground hover:text-primary transition-all">Privacy Policy</Link></li>
-                                </>
-                            )}
-                        </ul>
-                    </div>
-
-                    <div>
-                         {/* Optional 5th column if needed, or keep empty for grid balance */}
-                    </div>
+                    <nav aria-label={isArabic ? 'روابط تذييل الموقع' : 'Footer navigation'} className="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3">
+                        {columns.map(({ placement, title, defaults }) => {
+                            const managed = (footerPages ?? []).filter(page => page.placement === placement).map(page => ({
+                                slug: page.slug,
+                                label: isArabic ? page.title_ar || page.title_en : page.title_en,
+                            }))
+                            const links = placement === 'footer_c1'
+                                ? [...defaults.filter(link => !managed.some(page => page.slug === link.slug)), ...managed]
+                                : managed.length ? managed : defaults
+                            return (
+                                <div key={placement} className="min-w-0 border-s border-[#38516c] ps-3 sm:ps-4">
+                                    <h2 className="mb-3 text-xs font-bold tracking-wider text-[#f2d6a9] uppercase">{title}</h2>
+                                    <ul className="space-y-1">
+                                        {links.map(({ slug, label }) => (
+                                            <li key={slug}>
+                                                <Link href={`/${locale}/${slug}`} className="inline-flex min-h-8 items-center rounded-sm py-1 text-sm leading-snug text-[#d9e4f0] hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2d6a9]">
+                                                    {label}
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )
+                        })}
+                    </nav>
                 </div>
 
-                <div className="footer-bottom border-t border-border pt-5 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <div className="footer-copy text-[12.5px] text-muted-foreground text-center md:text-left">
-                        © {new Date().getFullYear()} UAEDiscountHub · All rights reserved · Dubai, UAE
-                    </div>
-                    <div className="footer-badges flex gap-2">
-                        {['🔒 SSL Secured', '🇦🇪 UAE Based', '🤖 AI Powered'].map((b, i) => (
-                            <span key={i} className="footer-badge text-[10.5px] font-semibold text-muted-foreground bg-secondary border border-border px-2.5 py-1 rounded-sm">
-                                {b}
-                            </span>
-                        ))}
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#38516c] py-5 text-xs text-[#c3d2e2]">
+                    <p>© {year} UAEDiscountHub. {isArabic ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}</p>
+                    <p className="flex items-center gap-1.5">
+                        <MapPin className="size-3.5 text-[#f2d6a9]" aria-hidden="true" />
+                        {isArabic ? 'دبي، الإمارات' : 'Dubai, UAE'}
+                    </p>
                 </div>
             </div>
         </footer>

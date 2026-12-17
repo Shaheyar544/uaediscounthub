@@ -44,15 +44,15 @@ export function PriceAlertTrigger({ productId, productName }: { productId: strin
     }
 
     return (
-        <div className="mt-6 border rounded-xl p-4 bg-muted/30">
+        <div className={isOpen ? 'rounded-xl border border-border bg-secondary/45 p-4' : ''}>
             {!isOpen ? (
                 <Button
                     variant="outline"
-                    className="w-full flex items-center justify-center space-x-2 py-6 border-dashed border-2 hover:border-primary/50"
+                    className="min-h-11 w-full justify-start gap-2.5 rounded-xl border-border bg-secondary/30 px-3.5 text-start hover:border-primary/50"
                     onClick={() => setIsOpen(true)}
                 >
-                    <BellRing className="w-5 h-5 text-primary" />
-                    <span className="font-semibold text-primary">Track Price Drop via WhatsApp</span>
+                    <BellRing className="size-4 text-primary" aria-hidden="true" />
+                    <span className="font-semibold">Track price drops on WhatsApp</span>
                 </Button>
             ) : (
                 <AnimatePresence>
