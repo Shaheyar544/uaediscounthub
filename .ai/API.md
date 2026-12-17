@@ -14,7 +14,7 @@ source-of-truth:
 * **Purpose**: Refreshes real-time Amazon UAE prices for all active ASINs in batches of 10.
 * **Auth**: Bearer Token (`IMPORT_API_KEY`).
 * **Input**: None (reads all active ASINs from `products` and `deals`).
-* **Output**: `{ success: true, message: string }`.
+* **Output**: The request waits for the sync to finish. The response reports `status` (`success`, `partial`, or `failed`), `recordsUpdated` (distinct ASINs with a successful price write), `errorCount`, and `logSaved`. A completed run can update zero prices. Manual mode returns HTTP 503 with `status: 'disabled'`. Failed runs return HTTP 502.
 * **Implementation**: `app/api/admin/cron/update-prices/route.ts` $\rightarrow$ `lib/amazon-creators-api.ts`.
 
 ---
@@ -53,6 +53,10 @@ source-of-truth:
 ---
 
 ## 4. Product & Deals Admin APIs
+
+### `GET /api/amazon/search` & `GET /api/amazon/product`
+* **Purpose**: Look up Amazon UAE products from the admin API Sandbox.
+* **Auth**: Admin session. Requests without a session return HTTP 401, and signed-in users without the admin role receive HTTP 403.
 
 ### `POST /api/admin/import-product`
 * **Purpose**: Imports a single product by Amazon ASIN, fetching details via Amazon Creators API.

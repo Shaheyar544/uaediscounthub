@@ -24,10 +24,10 @@ function chunkArray<T>(array: T[], size: number): T[][] {
 // Delay helper to prevent throttling
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Separate asynchronous background sync runner
-async function performSync(storeId: string) {
+async function performSync(supabase: ReturnType<typeof createAdminClient>, storeId: string) {
   const startTime = Date.now();
-  const supabase = createAdminClient();
+  const updatedAsins = new Set<string>();
+  const errors: string[] = [];
 
   try {
     // 3. Fetch unique ASINs from products (stored in sku and/or asin) and deals
@@ -74,15 +74,8 @@ async function performSync(storeId: string) {
 
     console.log(`[cron/update-prices] Found ${allAsins.length} unique Amazon ASINs to update.`);
 
-    if (allAsins.length === 0) {
-      console.log('[cron/update-prices] No active Amazon products or deals found to update.');
-      return;
-    }
-
     // 4. Chunk ASINs into batches of 10 (Amazon API maximum)
     const batches = chunkArray(allAsins, 10);
-    let successCount = 0;
-    const errors: string[] = [];
 
     // 5. Process each batch
     for (let i = 0; i < batches.length; i++) {
@@ -122,6 +115,7 @@ async function performSync(storeId: string) {
               console.error(`[cron/update-prices] Failed to update price for product ${productId}:`, priceError.message);
               errors.push(`Product Price Update Error (${item.asin}): ${priceError.message}`);
             } else {
+              updatedAsins.add(normalizedAsin);
               // Update the base product price in the products table
               const { error: productUpdateError } = await supabase
                 .from('products')
@@ -150,16 +144,20 @@ async function performSync(storeId: string) {
 
               if (historyError) {
                 console.warn(`[cron/update-prices] Failed to log price history for ${productId}:`, historyError.message);
+                errors.push(`Price History Error (${item.asin}): ${historyError.message}`);
               }
             }
           }
 
           // B. Update deals table
-          const { data: matchingDeals } = await supabase
+          const { data: matchingDeals, error: dealLookupError } = await supabase
             .from('deals')
             .select('id')
             .eq('asin', item.asin);
 
+          if (dealLookupError) {
+            errors.push(`Deal Lookup Error (${item.asin}): ${dealLookupError.message}`);
+          }
           if (matchingDeals && matchingDeals.length > 0) {
             for (const deal of matchingDeals) {
               const { error: dealError } = await supabase
@@ -175,15 +173,17 @@ async function performSync(storeId: string) {
               if (dealError) {
                 console.error(`[cron/update-prices] Failed to update deal ${deal.id}:`, dealError.message);
                 errors.push(`Deal Update Error (${item.asin}): ${dealError.message}`);
+              } else {
+                updatedAsins.add(normalizedAsin);
               }
             }
           }
 
-          successCount++;
         }
-      } catch (batchErr: any) {
-        console.error(`[cron/update-prices] Batch ${i + 1} failed:`, batchErr.message);
-        errors.push(`Batch ${i + 1} Error: ${batchErr.message}`);
+      } catch (batchError) {
+        const message = batchError instanceof Error ? batchError.message : String(batchError);
+        console.error(`[cron/update-prices] Batch ${i + 1} failed:`, message);
+        errors.push(`Batch ${i + 1} Error: ${message}`);
       }
 
       // Add a 1.5 second delay between batches to respect API rate limits
@@ -192,31 +192,27 @@ async function performSync(storeId: string) {
       }
     }
 
-    // 6. Log sync status to api_sync_logs
-    const durationMs = Date.now() - startTime;
-    await supabase.from('api_sync_logs').insert({
-      store_id: storeId,
-      sync_type: 'price_update',
-      status: errors.length === 0 ? 'success' : (successCount > 0 ? 'partial' : 'failed'),
-      records_updated: successCount,
-      error_message: errors.length > 0 ? errors.slice(0, 5).join('; ') : null,
-      duration_ms: durationMs
-    });
-
-    console.log(`[cron/update-prices] Successfully completed background sync. Updated ${successCount} items.`);
-  } catch (error: any) {
-    console.error('[cron/update-prices] Fatal error in background sync:', error.message);
-    // Log fatal error to sync logs
-    const durationMs = Date.now() - startTime;
-    await supabase.from('api_sync_logs').insert({
-      store_id: storeId,
-      sync_type: 'price_update',
-      status: 'failed',
-      records_updated: 0,
-      error_message: error.message,
-      duration_ms: durationMs
-    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('[cron/update-prices] Sync error:', message);
+    errors.push(message);
   }
+
+  const recordsUpdated = updatedAsins.size;
+  const status = errors.length === 0 ? 'success' : recordsUpdated > 0 ? 'partial' : 'failed';
+  const { error: logError } = await supabase.from('api_sync_logs').insert({
+    store_id: storeId,
+    sync_type: 'price_update',
+    status,
+    records_updated: recordsUpdated,
+    error_message: errors.length > 0 ? errors.slice(0, 5).join('; ') : null,
+    duration_ms: Date.now() - startTime
+  });
+  if (logError) {
+    console.error('[cron/update-prices] Failed to save sync log:', logError.message);
+  }
+
+  return { status, recordsUpdated, errorCount: errors.length, logSaved: !logError } as const;
 }
 
 export async function POST(req: NextRequest) {
@@ -225,39 +221,40 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  if (AmazonCreatorsAPI.isManualMode()) {
+    return NextResponse.json({
+      success: false, status: 'disabled', message: 'Amazon price sync is disabled.'
+    }, { status: 503 });
+  }
+
   const supabase = createAdminClient();
 
   // 2. Find Amazon UAE store ID (limit(1).maybeSingle() protects against cardinality errors)
-  const { data: amazonStore } = await supabase
+  const { data: amazonStore, error: storeError } = await supabase
     .from('stores')
     .select('id')
     .ilike('name', '%amazon%')
     .limit(1)
     .maybeSingle();
+  if (storeError) {
+    console.error('[cron/update-prices] Store lookup failed:', storeError.message);
+    return NextResponse.json({ error: 'Amazon store lookup failed' }, { status: 500 });
+  }
 
   const storeId = amazonStore?.id ?? null;
   if (!storeId) {
     return NextResponse.json({ error: 'Amazon store not found in database' }, { status: 404 });
   }
 
-  // Trigger sync asynchronously in the background so HTTP connection returns immediately
-  try {
-    const { waitUntil } = require('next/server');
-    if (typeof waitUntil === 'function') {
-      waitUntil(performSync(storeId));
-    } else {
-      performSync(storeId).catch(err => {
-        console.error('[cron/update-prices] Background sync error:', err.message);
-      });
-    }
-  } catch (e) {
-    performSync(storeId).catch(err => {
-      console.error('[cron/update-prices] Background sync error:', err.message);
-    });
-  }
-
+  const result = await performSync(supabase, storeId);
+  const messages = {
+    success: result.recordsUpdated > 0 ? 'Amazon price sync completed.' : 'No Amazon prices were updated.',
+    partial: 'Amazon price sync completed with errors.',
+    failed: 'Amazon price sync failed.'
+  };
   return NextResponse.json({
-    success: true,
-    message: 'Amazon price sync successfully initiated in background.'
-  });
+    ...result,
+    success: result.status === 'success',
+    message: messages[result.status]
+  }, { status: result.status === 'failed' ? 502 : 200 });
 }

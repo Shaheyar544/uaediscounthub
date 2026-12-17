@@ -45,7 +45,7 @@ This document maps all application features and modules directly to their source
 * `hooks/use-compare.ts` — Client hook managing active compare session in `localStorage`.
 * `components/compare/CompareBar.tsx` — Floating drawer allowing users to compare up to 4 products side-by-side.
 * `app/[locale]/compare/page.tsx` — Full-page multi-product comparison grid.
-* `app/api/admin/cron/update-prices/route.ts` — Background cron that refreshes live prices for all registered ASINs via Amazon Creators API.
+* `app/api/admin/cron/update-prices/route.ts` — Refreshes live prices for registered ASINs via Amazon Creators API and returns the completed run outcome.
 
 **Database Models**: `product_prices`, `product_store_prices`, `price_history`, `stores`
 **APIs**: `POST /api/admin/cron/update-prices`, `GET /api/admin/check-price-history`

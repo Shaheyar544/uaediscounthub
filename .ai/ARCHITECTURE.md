@@ -72,7 +72,7 @@ UAEDiscountHub is built on Next.js App Router following a hybrid Server-Driven /
 ### A. Data Fetching Patterns
 1. **Public Reads (Read-Heavy)**: Server Components instantiate `createClient()` from `utils/supabase/server.ts`, querying PostgreSQL with Supabase RLS applied.
 2. **Admin Operations (Write-Heavy)**: Server Actions in dedicated `actions.ts` files or Route Handlers in `app/api/admin/...` verify admin authorization and perform mutations using `createAdminClient()` from `utils/supabase/admin.ts`.
-3. **Automated Background Tasks (Cron)**: Route handlers (e.g. `POST /api/admin/cron/update-prices`) accept HTTP requests with Bearer `IMPORT_API_KEY`, validate the secret, and invoke background execution (using Next.js `waitUntil` or detached promises).
+3. **Scheduled Price Sync**: `POST /api/admin/cron/update-prices` validates the Bearer `IMPORT_API_KEY`, runs the sync, and returns its outcome. The scheduler and reverse proxy need to allow enough time for all batches.
 
 ---
 

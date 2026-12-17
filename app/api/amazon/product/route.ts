@@ -1,4 +1,6 @@
 import { AmazonCreatorsAPI } from '@/lib/amazon-creators-api';
+import { AdminAuthError } from '@/utils/auth/admin';
+import { requireAdmin } from '@/utils/auth/require-admin';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -10,6 +12,7 @@ export async function GET(request: Request) {
     );
   }
   try {
+    await requireAdmin();
     const product = await AmazonCreatorsAPI.getProduct(asin);
     if (!product) {
       return Response.json(
@@ -18,10 +21,14 @@ export async function GET(request: Request) {
       );
     }
     return Response.json({ product });
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof AdminAuthError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
+    console.error('[Amazon product] Request failed:', error);
     return Response.json(
-      { error: error.message },
-      { status: 500 }
+      { error: 'Amazon product request failed.' },
+      { status: 502 }
     );
   }
 }
