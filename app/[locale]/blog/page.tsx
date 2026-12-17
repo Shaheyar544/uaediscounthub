@@ -46,7 +46,7 @@ export default async function BlogListingPage(props: {
   // 2. Build Posts Query
   let query = supabase
     .from('blog_posts')
-    .select('*, author:author_id(display_name,bio,avatar_url,social_links,role), category:category_id(*)', { count: 'exact' })
+    .select('*, category:category_id(*)', { count: 'exact' })
     .eq('status', 'published')
     .ilike('locale', `%${locale}%`)
     .order('published_at', { ascending: false })
@@ -59,7 +59,16 @@ export default async function BlogListingPage(props: {
     query = query.ilike('title', `%${sp.q}%`)
   }
 
-  const { data: posts, count } = await query.range(offset, offset + limit - 1)
+  const { data: articles, count } = await query.range(offset, offset + limit - 1)
+  const authorIds = [...new Set((articles ?? []).map(article => article.author_id).filter(Boolean))]
+  const authors = authorIds.length
+    ? (await supabase.from('profiles').select('id,display_name,bio,avatar_url,social_links,role').in('id', authorIds)).data
+    : []
+  const authorsById = new Map((authors ?? []).map(author => [author.id, author]))
+  const posts: BlogPost[] = (articles ?? []).map(article => ({
+    ...article,
+    author: authorsById.get(article.author_id),
+  }))
 
   // 3. Fetch Sidebar Data (Popular Posts, Ads, Tags)
   const { data: popularPosts } = await supabase

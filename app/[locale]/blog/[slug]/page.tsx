@@ -59,16 +59,22 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const supabase = await createClient()
 
   // Fetch the post with relations
-  const { data: post } = await supabase
+  const { data: article } = await supabase
     .from('blog_posts')
-    .select('*, author:author_id(display_name,bio,avatar_url,social_links,role), category:category_id(*), tags:blog_post_tags(tag:blog_tags(*))')
+    .select('*, category:category_id(*), tags:blog_post_tags(tag:blog_tags(*))')
     .eq('slug', slug)
     .eq('status', 'published')
     .single()
 
-  if (!post) {
+  if (!article) {
     notFound()
   }
+
+  const author = article.author_id
+    ? (await supabase.from('profiles').select('display_name,bio,avatar_url,social_links,role').eq('id', article.author_id).maybeSingle()).data
+    : null
+  const post: BlogPost = { ...article, author: author ?? undefined }
+  const byline = post.author?.display_name || 'UAEDiscountHub Editorial'
 
   // Increment View Count (Fire and forget via server)
   // In a real scenario, this would be a secure RPC call
@@ -104,7 +110,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     dateModified: post.updated_at,
     author: {
       '@type': 'Person',
-      name: post.author?.display_name || 'Admin'
+      name: byline
     },
     publisher: {
       '@type': 'Organization',
@@ -168,12 +174,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               </div>
             ) : (
               <div className="w-10 h-10 rounded-full bg-[#0057FF] text-white flex items-center justify-center font-bold text-[14px]">
-                {post.author?.display_name?.[0] || 'A'}
+                {byline[0]}
               </div>
             )}
             <div>
-              <div className="text-[13px] font-bold text-[#0D1117]">{post.author?.display_name || 'Admin'}</div>
-              <div className="text-[11px] text-[#8A94A6]">{post.author?.role || 'Senior Deal Analyst'}</div>
+              <div className="text-[13px] font-bold text-[#0D1117]">{byline}</div>
+              <div className="text-[11px] text-[#8A94A6]">{post.author?.role || 'Buying guides'}</div>
             </div>
           </div>
           
@@ -250,12 +256,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               </div>
             ) : (
               <div className="w-20 h-20 rounded-full bg-[#0057FF] text-white flex items-center justify-center text-3xl font-extrabold flex-shrink-0">
-                {post.author?.display_name?.[0] || 'A'}
+                {byline[0]}
               </div>
             )}
             <div>
-              <div className="text-[18px] font-extrabold text-[#0D1117] mb-1">{post.author?.display_name || 'Ahmed Al-Rashid'}</div>
-              <div className="text-[13px] font-bold text-[#FF6B00] mb-3">{post.author?.role || 'Senior Deal Analyst @ UAEDiscountHub'}</div>
+              <div className="text-[18px] font-extrabold text-[#0D1117] mb-1">{byline}</div>
+              <div className="text-[13px] font-bold text-[#FF6B00] mb-3">{post.author?.role || 'Buying guides'}</div>
               <p className="text-[14px] text-[#4B5675] leading-[1.6]">
                 {post.author?.bio ||
                   (post.author?.role

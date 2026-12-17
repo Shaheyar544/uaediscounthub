@@ -18,7 +18,7 @@ interface BlogCardProps {
  */
 export function BlogCard({ post, variant = 'default', locale = 'en' }: BlogCardProps) {
   const postUrl = `/${locale}/blog/${post.slug}`
-  const authorName = post.author?.display_name || 'Admin'
+  const authorName = post.author?.display_name || 'UAEDiscountHub Editorial'
   const authorInitial = authorName[0] || 'A'
 
   // Featured Post Layout (Large horizontal card)
