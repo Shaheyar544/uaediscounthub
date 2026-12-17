@@ -7,7 +7,9 @@ import { ReadingProgressBar } from '@/components/blog/ReadingProgressBar'
 import { TableOfContents } from '@/components/blog/TableOfContents'
 import { ShareBar } from '@/components/blog/ShareBar'
 import { AdWidget } from '@/components/blog/AdWidget'
-import { MulticookerBuyingGuide, MULTICOOKER_GUIDE_SLUG } from '@/components/blog/MulticookerBuyingGuide'
+import { ProductComparisonGuide } from '@/components/blog/ProductComparisonGuide'
+import { RamadanBuyingGuide, RAMADAN_GUIDE_SLUG } from '@/components/blog/RamadanBuyingGuide'
+import { getComparisonGuide } from '@/lib/comparison-guides'
 import { sanitizeRichHtml } from '@/lib/sanitize-html'
 import { BlogPost } from '@/types/blog'
 import { Metadata } from 'next'
@@ -81,8 +83,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   // In a real scenario, this would be a secure RPC call
   await supabase.rpc('increment_view_count', { post_id: post.id })
 
-  if (post.slug === MULTICOOKER_GUIDE_SLUG) {
-    return <MulticookerBuyingGuide post={post} locale={locale} byline={byline} />
+  const comparison = getComparisonGuide(post.slug)
+  if (comparison) {
+    return <ProductComparisonGuide post={post} locale={locale} byline={byline} guide={comparison} />
+  }
+  if (post.slug === RAMADAN_GUIDE_SLUG) {
+    return <RamadanBuyingGuide post={post} locale={locale} byline={byline} />
   }
 
   // Fetch Related Posts
