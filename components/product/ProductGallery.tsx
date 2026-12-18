@@ -23,7 +23,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     <div className="rounded-[22px] border border-border bg-secondary/45 p-2.5 sm:p-4">
       <div className="relative overflow-hidden rounded-[16px] bg-white">
         <div
-          className="grid aspect-[5/4] place-items-center overflow-hidden p-5 sm:p-9"
+          className="grid aspect-[4/3] min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden p-4 sm:aspect-[5/4] sm:p-9"
           onMouseMove={(event) => {
             if (!isZoomed) return
             const rect = event.currentTarget.getBoundingClientRect()

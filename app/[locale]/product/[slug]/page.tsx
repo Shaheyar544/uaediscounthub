@@ -311,7 +311,7 @@ export default async function ProductPage({
   }
 
   return (
-    <div className="product-page-container w-full max-w-[1200px] mx-auto px-4 md:px-6 py-6 md:py-10">
+    <div className="product-page-container w-full max-w-[1200px] mx-auto px-4 md:px-6 py-4 sm:py-6 md:py-10">
       {/* Product & Breadcrumb Schema.org Structured Data */}
       <script
         type="application/ld+json"
@@ -330,7 +330,7 @@ export default async function ProductPage({
         price={bestPrice.price}
       />
 
-      <nav aria-label={isArabic ? 'مسار التنقل' : 'Breadcrumb'} className="mb-5 flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
+      <nav aria-label={isArabic ? 'مسار التنقل' : 'Breadcrumb'} className="mb-3 flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground sm:mb-5 sm:text-sm">
         <Link href={`/${locale}`} className="shrink-0 hover:text-primary">{isArabic ? 'الرئيسية' : 'Home'}</Link>
         <ChevronRight className="size-3 shrink-0 opacity-50 rtl:rotate-180" aria-hidden="true" />
         <Link href={`/${locale}/category/${categorySlug}`} className="min-w-0 truncate hover:text-primary">{categoryName}</Link>
@@ -338,12 +338,8 @@ export default async function ProductPage({
         <span aria-current="page" className="truncate text-foreground">{displayName}</span>
       </nav>
 
-      <section aria-labelledby="product-title" className="mb-9 grid items-start gap-5 rounded-[28px] border border-border bg-card p-3 shadow-[0_20px_50px_-40px_#18335555] sm:p-5 lg:mb-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:p-6">
-        <div className="min-w-0">
-          <ProductGallery images={allImages} productName={productName} />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4 px-2 pb-2 pt-1 sm:px-3 lg:py-2 lg:pe-4">
+      <section aria-labelledby="product-title" className="mb-9 grid grid-cols-[minmax(0,1fr)] items-start gap-y-4 rounded-[28px] border border-border bg-card p-3 shadow-[0_20px_50px_-40px_#18335555] sm:p-5 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:grid-rows-[auto_auto_1fr] md:gap-x-6 lg:mb-12 lg:gap-x-10 lg:p-6">
+        <div className="flex min-w-0 flex-col gap-2 px-1 pt-1 sm:gap-4 md:col-start-2 md:row-start-1 md:px-0">
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
               <Link href={`/${locale}/category/${categorySlug}`} className="rounded-full bg-secondary px-3 py-1.5 text-primary hover:underline">
@@ -354,7 +350,7 @@ export default async function ProductPage({
             <ShareButton title={productName} price={bestPrice.price} />
           </div>
           <div>
-            <h1 id="product-title" className="font-display text-[clamp(1.9rem,3.2vw,3.15rem)] font-semibold leading-[1.08] tracking-[-0.04em] [overflow-wrap:anywhere]">
+            <h1 id="product-title" className="font-display text-[clamp(1.65rem,4vw,3.15rem)] font-semibold leading-[1.08] tracking-[-0.04em] [overflow-wrap:anywhere] md:text-[clamp(1.9rem,3.2vw,3.15rem)]">
               {displayName}
             </h1>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-foreground/75">
@@ -369,51 +365,63 @@ export default async function ProductPage({
               )}
             </div>
           </div>
+        </div>
 
-          <div className="rounded-[20px] border border-[#284662] bg-[radial-gradient(ellipse_at_top_right,#234b6e,#10243b_68%)] p-4 text-white sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-[#cadbed]">
-                  {bestPrice.lastChecked
-                    ? (isArabic ? 'آخر سعر مسجّل' : 'Last checked price')
-                    : (isArabic ? 'السعر التقديري' : 'Estimated price')}
+        <div className="min-w-0 rounded-[20px] border border-[#284662] bg-[radial-gradient(ellipse_at_top_right,#234b6e,#10243b_68%)] p-4 text-white sm:p-5 md:col-start-2 md:row-start-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-[#cadbed]">
+                {bestPrice.lastChecked
+                  ? (isArabic ? 'آخر سعر مسجّل' : 'Last checked price')
+                  : (isArabic ? 'السعر التقديري' : 'Estimated price')}
+              </p>
+              {bestPrice.price > 0 ? (
+                <p className="mt-1 flex flex-wrap items-baseline gap-2">
+                  <span className="text-sm font-semibold text-[#cadbed]">AED</span>
+                  <bdi className="font-display text-[clamp(2rem,8.8vw,2.55rem)] font-semibold leading-none tracking-tight tabular-nums">{priceNumber.format(bestPrice.price)}</bdi>
+                  {hasStoreLink && bestPrice.originalPrice > bestPrice.price && (
+                    <del className="text-xs text-[#cadbed]">AED {priceNumber.format(bestPrice.originalPrice)}</del>
+                  )}
                 </p>
-                {bestPrice.price > 0 ? (
-                  <p className="mt-1 flex flex-wrap items-baseline gap-2">
-                    <span className="text-sm font-semibold text-[#cadbed]">AED</span>
-                    <bdi className="font-display text-[2.55rem] font-semibold leading-none tracking-tight tabular-nums">{priceNumber.format(bestPrice.price)}</bdi>
-                    {hasStoreLink && bestPrice.originalPrice > bestPrice.price && (
-                      <del className="text-xs text-[#cadbed]">AED {priceNumber.format(bestPrice.originalPrice)}</del>
-                    )}
-                  </p>
-                ) : <p className="mt-1 font-display text-xl">{isArabic ? 'السعر غير متاح' : 'Price unavailable'}</p>}
-              </div>
-              {hasStoreLink && (
-                <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 py-1.5 pe-2.5 ps-1.5 text-xs font-semibold sm:gap-2.5 sm:pe-3">
-                  {bestPrice.storeLogoUrl && <img src={bestPrice.storeLogoUrl} alt="" className="size-6 rounded-md bg-white object-contain p-1 sm:size-8" />}
-                  <span className={bestPrice.storeLogoUrl ? '' : 'ps-1.5'}>{bestPrice.store}</span>
-                </div>
-              )}
+              ) : <p className="mt-1 font-display text-xl">{isArabic ? 'السعر غير متاح' : 'Price unavailable'}</p>}
             </div>
-            {bestPrice.lastChecked && <p className="mt-2 text-xs text-[#cadbed]">{formatPriceCheck(bestPrice.lastChecked)}</p>}
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              {hasStoreLink && (
-                <AffiliateLink href={bestPrice.affiliateUrl} productId={product.id} productName={productName} storeName={bestPrice.store}
-                  className="inline-flex min-h-11 grow-[1.25] basis-auto items-center justify-center gap-2 rounded-xl bg-[#f2d6a9] px-3 py-2.5 text-center text-sm font-bold text-[#211b18] transition-colors hover:bg-[#ffe7c0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                  {isArabic ? `عرض في ${bestPrice.store}` : `View at ${bestPrice.store}`} <ArrowUpRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden="true" />
-                </AffiliateLink>
-              )}
-              <a href="#pricing" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/25 px-3 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            {hasStoreLink && (
+              <div className="hidden items-center gap-2.5 rounded-xl bg-white/10 py-1.5 pe-3 ps-1.5 text-xs font-semibold sm:inline-flex">
+                {bestPrice.storeLogoUrl && <img src={bestPrice.storeLogoUrl} alt="" className="size-6 rounded-md bg-white object-contain p-1 sm:size-8" />}
+                <span className={bestPrice.storeLogoUrl ? '' : 'ps-1.5'}>{bestPrice.store}</span>
+              </div>
+            )}
+          </div>
+          {bestPrice.lastChecked && <p className="mt-2 text-xs text-[#cadbed]">{formatPriceCheck(bestPrice.lastChecked)}</p>}
+          <div className="mt-3">
+            {hasStoreLink ? (
+              <AffiliateLink href={bestPrice.affiliateUrl} productId={product.id} productName={productName} storeName={bestPrice.store}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f2d6a9] px-3 py-2.5 text-center text-sm font-bold text-[#211b18] transition-colors hover:bg-[#ffe7c0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                {isArabic ? `عرض في ${bestPrice.store}` : `View at ${bestPrice.store}`} <ArrowUpRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden="true" />
+              </AffiliateLink>
+            ) : (
+              <a href="#pricing" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/25 px-3 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 {isArabic ? 'مقارنة الأسعار' : 'Compare prices'} <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
               </a>
-            </div>
+            )}
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <a href="#price-history" className="inline-flex min-h-9 items-center gap-2 rounded-md text-xs font-semibold text-primary hover:underline">
+        <div className="min-w-0 md:col-start-1 md:row-span-3 md:row-start-1">
+          <ProductGallery images={allImages} productName={productName} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-3 px-1 pb-2 md:col-start-2 md:row-start-3 md:px-0">
+          <div className="flex flex-wrap items-center gap-x-4">
+            {hasStoreLink && (
+              <a href="#pricing" className="inline-flex min-h-11 items-center gap-2 rounded-md text-xs font-semibold text-primary hover:underline">
+                <ArrowDown className="size-4" aria-hidden="true" /> {isArabic ? 'مقارنة الأسعار' : 'Compare prices'}
+              </a>
+            )}
+            <a href="#price-history" className="inline-flex min-h-11 items-center gap-2 rounded-md text-xs font-semibold text-primary hover:underline">
               <ChartNoAxesCombined className="size-4" aria-hidden="true" /> {isArabic ? 'سجل الأسعار' : 'Price history'}
             </a>
-            <a href="#product-details" className="inline-flex min-h-9 items-center gap-2 rounded-md text-xs font-semibold text-primary hover:underline">
+            <a href="#product-details" className="inline-flex min-h-11 items-center gap-2 rounded-md text-xs font-semibold text-primary hover:underline">
               <Info className="size-4" aria-hidden="true" /> {isArabic ? 'تفاصيل المنتج' : 'Product details'}
             </a>
           </div>
